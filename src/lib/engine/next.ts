@@ -1,20 +1,81 @@
 import type { RoundResult, Scenario, Tactic } from "@/lib/types";
 
-/** PLACEHOLDER (owner: Vanssh). Plays scenarios in order, ignoring weak spots. */
-export function pickNextScenario(history: RoundResult[], scenarios: Scenario[]): Scenario {
-  return scenarios[history.length % scenarios.length];
+const WEAKNESS_WINDOW = 10;
+const COMPASS_WINDOW = 5;
+/** A genuine contact turns up at least once in every run of this many rounds, plus one. */
+const GENUINE_WINDOW = 2;
+
+/**
+ * The tactic missed in the largest share of recent rounds that used it, or null.
+ * Ties go to the one missed most recently, then the one missed more often.
+ */
+export function weakestTactic(history: RoundResult[]): Tactic | null {
+  const stats = new Map<Tactic, { seen: number; missed: number; lastMissed: number }>();
+  history.slice(-WEAKNESS_WINDOW).forEach((round, index) => {
+    for (const tactic of round.seen) {
+      const s = stats.get(tactic) ?? { seen: 0, missed: 0, lastMissed: -1 };
+      s.seen += 1;
+      if (round.missed.includes(tactic)) {
+        s.missed += 1;
+        s.lastMissed = index;
+      }
+      stats.set(tactic, s);
+    }
+  });
+  const [worst] = [...stats]
+    .filter(([, s]) => s.missed > 0)
+    .sort(([, a], [, b]) =>
+      b.missed / b.seen - a.missed / a.seen || b.lastMissed - a.lastMissed || b.missed - a.missed,
+    );
+  return worst?.[0] ?? null;
 }
 
-/** PLACEHOLDER (owner: Vanssh). The tactic missed most often, or null. */
-export function weakestTactic(history: RoundResult[]): Tactic | null {
-  return history.flatMap((r) => r.missed)[0] ?? null;
+const usesTactic = (scenario: Scenario, tactic: Tactic) =>
+  Object.values(scenario.steps).some((s) => s.signal === "clear" && s.tactics.includes(tactic));
+
+/** Chooses the next round: genuine contacts regularly, otherwise the weakest spot. */
+export function pickNextScenario(history: RoundResult[], scenarios: Scenario[]): Scenario {
+  if (scenarios.length === 0) throw new Error("There are no scenarios to play");
+
+  const last = history.at(-1);
+  if (!last) {
+    return scenarios.find((s) => s.id === "arrest-a") ?? scenarios.find((s) => s.truth === "scam") ?? scenarios[0];
+  }
+
+  // Never repeat the round just played, unless there is nothing else.
+  const others = scenarios.filter((s) => s.id !== last.scenarioId);
+  const pool = others.length > 0 ? others : scenarios;
+  /** Narrows the options, but never down to nothing. */
+  const prefer = (options: Scenario[], test: (s: Scenario) => boolean) => {
+    const matching = options.filter(test);
+    return matching.length > 0 ? matching : options;
+  };
+
+  let options: Scenario[];
+  if (!history.slice(-GENUINE_WINDOW).some((r) => r.truth === "genuine")) {
+    const family = scenarios.find((s) => s.id === last.scenarioId)?.family;
+    options = prefer(prefer(pool, (s) => s.truth === "genuine"), (s) => s.family === family);
+  } else {
+    const weakest = weakestTactic(history);
+    options = prefer(pool, (s) => s.truth === "scam");
+    if (weakest) options = prefer(options, (s) => usesTactic(s, weakest));
+  }
+
+  const lastPlayed = (s: Scenario) => history.findLastIndex((r) => r.scenarioId === s.id);
+  return options.reduce((oldest, s) => (lastPlayed(s) < lastPlayed(oldest) ? s : oldest));
 }
 
 /**
- * PLACEHOLDER (owner: Vanssh). Compass needle:
- * -1 = blind trust, 0 = calibrated, 1 = no trust.
+ * Compass needle over the last few rounds: -1 = blind trust, 0 = calibrated,
+ * 1 = no trust. Points to the more common mistake, and to the latest one on a
+ * tie. Opposite mistakes never cancel out to look calibrated.
  */
 export function trustPosition(history: RoundResult[]): number {
-  const last = history.at(-1)?.trust;
-  return last === "blind" ? -1 : last === "no_trust" ? 1 : 0;
+  const recent = history.slice(-COMPASS_WINDOW).map((r) => r.trust);
+  const blind = recent.filter((t) => t === "blind").length;
+  const noTrust = recent.filter((t) => t === "no_trust").length;
+  if (blind + noTrust === 0) return 0;
+  const leansBlind =
+    blind === noTrust ? recent.findLast((t) => t !== "calibrated") === "blind" : blind > noTrust;
+  return leansBlind ? -blind / recent.length : noTrust / recent.length;
 }

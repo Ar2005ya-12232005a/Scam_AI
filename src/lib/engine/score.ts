@@ -1,9 +1,14 @@
-import type { Lang, PathEntry, RoundResult, Scenario } from "@/lib/types";
+import type { Lang, PathEntry, RoundResult, Scenario, Tactic, Trust } from "@/lib/types";
 import { resolvePath } from "./path";
 
+/** Agreeing to any of these is what actually costs someone money. */
+const HARMFUL: ReadonlySet<Tactic> = new Set(["money_request", "data_request", "link_or_app"]);
+
+const isExit = (entry: PathEntry) => entry.reply === "stop" || entry.reply === "verify";
+
 /**
- * PLACEHOLDER (owner: Vanssh). Good enough for the screens to run.
- * It does not fill in `seen` and `missed`, or tell complying from arguing.
+ * Scores a finished round. Hanging up early on a scam is full credit, however
+ * few replies were given.
  */
 export function scoreRound(
   scenario: Scenario,
@@ -13,23 +18,32 @@ export function scoreRound(
 ): RoundResult {
   const end = resolvePath(scenario, path);
   if (end.status !== "ended") throw new Error("Cannot score an unfinished round");
-  const passed = path.find(
-    (p) => scenario.steps[p.stepId].signal === "clear" && p.reply !== "stop" && p.reply !== "verify",
-  );
-  const ranToEnd = end.endedBy === "script_end";
-  const trust =
-    scenario.truth === "scam"
-      ? ranToEnd ? "blind" : "calibrated"
-      : end.endedBy === "stop" ? "no_trust" : "calibrated";
+
+  const clear = path
+    .map((entry) => ({ entry, step: scenario.steps[entry.stepId] }))
+    .filter(({ step }) => step.signal === "clear");
+  const carriedOn = clear.filter(({ entry }) => !isExit(entry));
+
+  let trust: Trust;
+  if (scenario.truth === "genuine") {
+    trust = end.endedBy === "stop" ? "no_trust" : "calibrated";
+  } else {
+    const agreedToHarm = carriedOn.some(
+      ({ entry, step }) => entry.reply === "comply" && step.tactics.some((t) => HARMFUL.has(t)),
+    );
+    const obeyedToTheEnd = end.endedBy === "script_end" && path.at(-1)?.reply === "comply";
+    trust = agreedToHarm || obeyedToTheEnd ? "blind" : "calibrated";
+  }
+
   return {
     scenarioId: scenario.id,
     lang,
     truth: scenario.truth,
     trust,
     endedBy: end.endedBy,
-    keyStepId: passed?.stepId ?? null,
-    seen: [],
-    missed: [],
+    keyStepId: carriedOn[0]?.step.id ?? null,
+    seen: [...new Set(clear.flatMap(({ step }) => step.tactics))],
+    missed: [...new Set(carriedOn.flatMap(({ step }) => step.tactics))],
     finishedAt,
   };
 }
