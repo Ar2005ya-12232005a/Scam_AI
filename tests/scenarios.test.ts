@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import type { Scenario, Text } from "@/lib/types";
+import { scenarios } from "@/scenarios";
+
+function allText(s: Scenario): Text[] {
+  return [
+    s.caller,
+    s.debrief,
+    ...Object.values(s.steps).flatMap((step) => [
+      step.line,
+      ...step.choices.map((c) => c.text),
+      ...(step.replayQuestion ? [step.replayQuestion] : []),
+    ]),
+  ];
+}
+
+it("has unique scenario ids", () => {
+  expect(new Set(scenarios.map((s) => s.id)).size).toBe(scenarios.length);
+});
+
+describe.each(scenarios.map((s) => [s.id, s] as const))("%s", (_id, scenario) => {
+  const steps = Object.entries(scenario.steps);
+
+  it("reaches every step, and every route ends without a loop", () => {
+    const reached = new Set<string>();
+    const walk = (id: string, trail: string[]) => {
+      expect(trail, `loop at ${id}`).not.toContain(id);
+      const step = scenario.steps[id];
+      expect(step, `missing step ${id}`).toBeDefined();
+      expect(step.choices.length, `${id} has no choices`).toBeGreaterThan(0);
+      reached.add(id);
+      for (const c of step.choices) if (c.next !== "end") walk(c.next, [...trail, id]);
+    };
+    walk(scenario.start, []);
+    expect([...reached].sort()).toEqual(steps.map(([id]) => id).sort());
+  });
+
+  it("has matching step ids and at most one choice per kind", () => {
+    for (const [id, step] of steps) {
+      expect(step.id).toBe(id);
+      const kinds = step.choices.map((c) => c.kind);
+      expect(new Set(kinds).size, id).toBe(kinds.length);
+    }
+  });
+
+  it("has Hindi and English everywhere, with no links or long numbers", () => {
+    for (const text of allText(scenario)) {
+      expect(text.hi).toMatch(/[\u0900-\u097F]/);
+      expect(text.en.trim()).not.toBe("");
+      expect(text.en).not.toMatch(/[\u0900-\u097F]/);
+      for (const value of Object.values(text)) {
+        expect(value).not.toMatch(/https?:|www\.|\b[\w-]+\.(com|in|net|org|xyz)\b/i);
+        expect(value.replace(/[\s-]/g, "")).not.toMatch(/\p{Nd}{6,}/u);
+      }
+    }
+  });
+
+  it("marks signals correctly for a scam or a genuine contact", () => {
+    const clear = steps.filter(([, s]) => s.signal === "clear");
+    if (scenario.truth === "scam") expect(clear.length).toBeGreaterThan(0);
+    else expect(steps.every(([, s]) => s.signal === "none" && s.tactics.length === 0)).toBe(true);
+    for (const [id, step] of clear) {
+      expect(step.replayQuestion, id).toBeDefined();
+      expect(step.tactics.length, id).toBeGreaterThan(0);
+    }
+  });
+});

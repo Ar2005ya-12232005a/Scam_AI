@@ -1,0 +1,57 @@
+"use client";
+
+import { useState } from "react";
+import { pickNextScenario, scoreRound } from "@/lib/engine";
+import { saveResult } from "@/lib/family";
+import { addResult, loadHistory } from "@/lib/progress";
+import type { Lang, PathEntry, RoundResult, Scenario } from "@/lib/types";
+import { scenarios } from "@/scenarios";
+import { ChatScreen, type Message } from "./ChatScreen";
+import { CompassScreen } from "./CompassScreen";
+import { ReplayScreen } from "./ReplayScreen";
+import { StartScreen } from "./StartScreen";
+
+type Screen =
+  | { name: "start" }
+  | { name: "play"; scenario: Scenario }
+  | { name: "replay"; scenario: Scenario; result: RoundResult; messages: Message[] }
+  | { name: "compass"; history: RoundResult[] };
+
+/** PLACEHOLDER screens (owner: Garima). The flow works; the design is up to you. */
+export function PracticeApp() {
+  const [lang, setLang] = useState<Lang>("hi");
+  const [screen, setScreen] = useState<Screen>({ name: "start" });
+
+  function startRound() {
+    setScreen({ name: "play", scenario: pickNextScenario(loadHistory(), scenarios) });
+  }
+
+  function finishRound(scenario: Scenario, path: PathEntry[], messages: Message[]) {
+    const result = scoreRound(scenario, path, lang, new Date().toISOString());
+    addResult(result);
+    // Sharing is optional, so a failure here must never interrupt practice.
+    saveResult(result).catch(() => {});
+    setScreen({ name: "replay", scenario, result, messages });
+  }
+
+  return (
+    <main lang={lang} className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-4">
+      {screen.name === "start" && <StartScreen lang={lang} onLang={setLang} onStart={startRound} />}
+      {screen.name === "play" && (
+        <ChatScreen
+          scenario={screen.scenario}
+          lang={lang}
+          onEnd={(path, messages) => finishRound(screen.scenario, path, messages)}
+        />
+      )}
+      {screen.name === "replay" && (
+        <ReplayScreen
+          {...screen}
+          lang={lang}
+          onNext={() => setScreen({ name: "compass", history: loadHistory() })}
+        />
+      )}
+      {screen.name === "compass" && <CompassScreen history={screen.history} lang={lang} onNext={startRound} />}
+    </main>
+  );
+}

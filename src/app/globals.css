@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: #f3f0e7;
+  color: #1f1f1d;
+  font-family: system-ui, "Noto Sans Devanagari", "Nirmala UI", sans-serif;
+  font-size: 18px;
+}
