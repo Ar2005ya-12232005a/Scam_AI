@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRateLimiter } from "@/lib/ai/limits";
+import { createRateLimiter, VISITOR_LIMIT } from "@/lib/ai/limits";
 import { checkLineSafety, hideDigits, isSafeLine } from "@/lib/ai/safety";
 import type { AiInput, Scenario } from "@/lib/types";
 import { arrestA } from "@/scenarios/arrest-a";
@@ -219,8 +219,8 @@ describe("generateReply", () => {
     ).toEqual({ kind: "question", line: safeHindi });
   });
 
-  it("stops calling the model after 20 replies from the same visitor", async () => {
-    for (let i = 0; i < 20; i += 1) {
+  it("stops calling the model once a visitor reaches the limit", async () => {
+    for (let i = 0; i < VISITOR_LIMIT; i += 1) {
       mockModelJson({ kind: "resist", line: "Stay on the line now." });
       expect(await generateReply(makeInput({ visitorId: "same-user" }))).toEqual({
         kind: "resist",
@@ -228,7 +228,7 @@ describe("generateReply", () => {
       });
     }
     expect(await generateReply(makeInput({ visitorId: "same-user" }))).toBeNull();
-    expect(generateContent).toHaveBeenCalledTimes(20);
+    expect(generateContent).toHaveBeenCalledTimes(VISITOR_LIMIT);
   });
 });
 

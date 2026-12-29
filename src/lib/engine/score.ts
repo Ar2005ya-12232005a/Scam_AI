@@ -1,4 +1,4 @@
-import type { Lang, PathEntry, RoundResult, Scenario, Tactic, Trust } from "@/lib/types";
+import type { Lang, PathEntry, RoundResult, Scenario, Step, Tactic, Trust } from "@/lib/types";
 import { resolvePath } from "./path";
 
 /** Agreeing to any of these is what actually costs someone money. */
@@ -44,6 +44,26 @@ export function scoreRound(
     keyStepId: carriedOn[0]?.step.id ?? null,
     seen: [...new Set(clear.flatMap(({ step }) => step.tactics))],
     missed: [...new Set(carriedOn.flatMap(({ step }) => step.tactics))],
+    finishedAt,
+  };
+}
+
+/**
+ * Scores a round stopped because the user was giving away a secret. That is
+ * blind trust whoever is asking: a genuine caller never needs an OTP or PIN.
+ */
+export function scoreLeak(scenario: Scenario, path: PathEntry[], step: Step, lang: Lang, finishedAt: string): RoundResult {
+  const clear = path.map((entry) => scenario.steps[entry.stepId]).filter((s) => s.signal === "clear");
+  const tactics: Tactic[] = [...new Set<Tactic>([...clear.flatMap((s) => s.tactics), ...step.tactics, "data_request"])];
+  return {
+    scenarioId: scenario.id,
+    lang,
+    truth: scenario.truth,
+    trust: "blind",
+    endedBy: "script_end",
+    keyStepId: step.id,
+    seen: tactics,
+    missed: tactics,
     finishedAt,
   };
 }

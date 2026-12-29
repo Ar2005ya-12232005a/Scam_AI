@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Lang, RoundResult, Scenario } from "@/lib/types";
-import { contactName, type Message } from "./ChatScreen";
+import { contactName, type Message } from "./contact";
 import { Icon } from "./icons";
 import { strings } from "./strings";
 

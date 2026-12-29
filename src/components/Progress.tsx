@@ -6,14 +6,14 @@ import { strings } from "./strings";
 const SHOWN = 5;
 
 /** The last few rounds as marks, then the trust dial. */
-export function Progress({ history, lang }: { history: RoundResult[]; lang: Lang }) {
+export function Progress({ history, lang, title }: { history: RoundResult[]; lang: Lang; title?: string }) {
   const recent = history.slice(-SHOWN);
   const sound = recent.filter((round) => round.trust === "calibrated").length;
   const position = trustPosition(history);
   const leaning = position < 0 ? "blind" : position > 0 ? "no_trust" : "calibrated";
   return (
     <section className="card progress">
-      <h2>{strings.progress[lang]}</h2>
+      <h2>{title ?? strings.progress[lang]}</h2>
       <div className="marks" aria-hidden="true">
         {Array.from({ length: SHOWN }, (_, i) => (
           <span key={i} className={recent[i] ? (recent[i].trust === "calibrated" ? "good" : "learn") : undefined}>

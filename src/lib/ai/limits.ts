@@ -4,7 +4,7 @@
  * pair with a spending cap in Google AI Studio / Google Cloud.
  */
 
-export const VISITOR_LIMIT = 20;
+export const VISITOR_LIMIT = 60;
 export const VISITOR_WINDOW_MS = 10 * 60_000;
 export const DEFAULT_DAILY_LIMIT = 500;
 
