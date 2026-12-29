@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { hasAccepted, isSharing } from "@/lib/family";
+import { hasAccepted, isReportKey, isSharing } from "@/lib/family";
 import { readPlan, writePlan, type Plan } from "@/lib/plan";
 import type { Lang } from "@/lib/types";
 
@@ -19,6 +19,16 @@ export function useInvite(): { token: string; plan: Plan | null } | null {
   const params = new URLSearchParams(hash.slice(1));
   const token = params.get("invite");
   return token && /^[A-Za-z0-9]{6,64}$/.test(token) ? { token, plan: readPlan(params.get("plan")) } : null;
+}
+
+/** Opens the child's report anywhere. After "#", like the invite, and only for the child. */
+export const reportLink = (key: string, lang: Lang) => `${window.location.origin}/family?lang=${lang}#report=${key}`;
+
+/** The key when this page was opened from a private report link. */
+export function useReportKey(): string | null {
+  const hash = useSyncExternalStore(onHashChange, () => window.location.hash, () => "");
+  const key = new URLSearchParams(hash.slice(1)).get("report");
+  return isReportKey(key) ? key : null;
 }
 
 export function canShareRound(token: string | undefined, privateSession: boolean) {

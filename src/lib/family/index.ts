@@ -12,6 +12,7 @@ import { sampleSummary } from "./sample";
 
 const SHARING_KEY = "scam-vaccine:sharing";
 const INVITE_KEY = "scam-vaccine:invite";
+const REPORT_KEY = "scam-vaccine:report";
 
 let client: SupabaseClient | null = null;
 
@@ -64,6 +65,9 @@ export async function createInvite(): Promise<FamilyCode> {
     .rpc("create_family_invite")
     .single<{ token: string; expires_at: string }>();
   if (error) throw error;
+  // Results now come to this phone's own report, not to one opened here from a private link.
+  const saved = readReportKey();
+  if (saved && saved.child !== await currentUserId(supabase)) keepReportKey(null);
   return { code: data.token, expiresAt: data.expires_at };
 }
 
@@ -160,4 +164,75 @@ export async function getFamilySummary(): Promise<FamilySummary> {
     .overrideTypes<RoundResult[], { merge: false }>();
   if (error) throw error;
   return { isSample: false, results: data.reverse() };
+}
+
+export type ReportStatus = "none" | "waiting" | "expired" | "joined" | "stopped" | "invalid" | "unknown";
+export interface FamilyReport {
+  isSample: boolean;
+  /** "unknown" when the database does not have the report function yet. */
+  status: ReportStatus;
+  /** When they said yes, or until when the link waits. */
+  at?: string;
+  /** All finished rounds. `results` holds the newest 50, oldest first. */
+  total: number;
+  results: RoundResult[];
+}
+interface SavedKey { key: string; child: string | null }
+
+export const isReportKey = (text: string | null | undefined): text is string => /^[0-9a-f]{32}$/.test(text ?? "");
+
+function readReportKey(): SavedKey | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(REPORT_KEY) ?? "null") as SavedKey | null;
+    return isReportKey(saved?.key) ? { key: saved.key, child: saved.child ?? null } : null;
+  } catch {
+    return null;
+  }
+}
+
+function keepReportKey(saved: SavedKey | null): void {
+  try {
+    if (saved) localStorage.setItem(REPORT_KEY, JSON.stringify(saved));
+    else localStorage.removeItem(REPORT_KEY);
+  } catch {
+    // Without storage, the private link itself still opens the report.
+  }
+}
+
+/** Child: the key of the private report link known on this phone. */
+export const savedReportKey = (): string | null => readReportKey()?.key ?? null;
+
+/** Child: a private link to this report, for another phone or a later day. */
+export async function createReportKey(): Promise<string> {
+  const supabase = getClient();
+  if (!supabase) return "0".repeat(32);
+  const { data, error } = await supabase.rpc("create_report_key");
+  if (error) throw error;
+  keepReportKey({ key: data as string, child: await currentUserId(supabase) });
+  return data as string;
+}
+
+/** Child: the report, from a private link, from one opened here before, or from this browser's own sign-in. */
+export async function getFamilyReport(fromLink?: string | null): Promise<FamilyReport> {
+  const supabase = getClient();
+  if (!supabase) return { ...sampleSummary, status: "joined", at: sampleSummary.results[0].finishedAt, total: sampleSummary.results.length };
+  const saved = readReportKey();
+  const key = fromLink ?? saved?.key ?? null;
+  const me = await currentUserId(supabase);
+  if (!key && !me) return { isSample: false, status: "none", total: 0, results: [] };
+  const { data, error } = await supabase.rpc("family_report", { report_key: key });
+  if (error) {
+    if (error.code !== "PGRST202" || !me) throw error;
+    const { results } = await getFamilySummary();
+    return { isSample: false, status: "unknown", total: results.length, results };
+  }
+  const report = data as Partial<FamilyReport> & { status: ReportStatus };
+  if (report.status === "invalid") {
+    if (saved?.key === key) keepReportKey(null);
+    // A key only remembered here must not hide this browser's own report.
+    if (!fromLink && me) return getFamilyReport();
+  } else if (fromLink && saved?.key !== fromLink) {
+    keepReportKey({ key: fromLink, child: null });
+  }
+  return { isSample: false, total: 0, results: [], ...report };
 }

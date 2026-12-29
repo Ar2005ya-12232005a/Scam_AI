@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { weakestTactic } from "@/lib/engine";
-import { getFamilySummary, stopSharing } from "@/lib/family";
-import type { FamilySummary, Lang } from "@/lib/types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getFamilyReport, stopSharing, type FamilyReport } from "@/lib/family";
+import type { Lang } from "@/lib/types";
 import { Icon } from "./icons";
-import { useIsSharing } from "./invite";
-import { Progress } from "./Progress";
-import { Rounds } from "./Rounds";
-import { strings, tips } from "./strings";
+import { useIsReady, useIsSharing, useReportKey } from "./invite";
+import { Report } from "./Report";
+import { strings } from "./strings";
 
 const demo = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
@@ -40,28 +38,33 @@ function Sharing({ lang, onStopped }: { lang: Lang; onStopped: () => void }) {
 
 export function FamilyView({ lang }: { lang: Lang }) {
   const sharing = useIsSharing();
+  const ready = useIsReady();
+  const opened = useReportKey();
   const [stopping, setStopping] = useState<"no" | "failed" | "done">("no");
-  const [summary, setSummary] = useState<FamilySummary | null>(null);
+  const [report, setReport] = useState<FamilyReport | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(true);
+  const latest = useRef(0);
 
-  async function load() {
+  const load = useCallback(async () => {
+    const mine = ++latest.current;
     try {
-      setSummary(await getFamilySummary());
+      const found = await getFamilyReport(opened);
+      if (mine !== latest.current) return;
+      setReport(found);
       setFailed(false);
     } catch {
-      setFailed(true);
+      if (mine === latest.current) setFailed(true);
     } finally {
-      setBusy(false);
+      if (mine === latest.current) setBusy(false);
     }
-  }
+  }, [opened]);
   useEffect(() => {
-    let current = true;
-    getFamilySummary()
-      .then((found) => { if (current) setSummary(found); }, () => { if (current) setFailed(true); })
-      .finally(() => { if (current) setBusy(false); });
-    return () => { current = false; };
-  }, []);
+    if (!ready) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- it only sets state after the answer comes
+    void load();
+    return () => { latest.current += 1; };
+  }, [ready, load]);
 
   async function stop() {
     try {
@@ -72,19 +75,19 @@ export function FamilyView({ lang }: { lang: Lang }) {
     }
   }
 
-  const results = summary?.results ?? [];
-  const tactic = weakestTactic(results);
-  const asParent = sharing || stopping !== "no";
+  // A private report link is always opened by the child, whatever this phone did before.
+  const asParent = !opened && (sharing || stopping !== "no");
+  const showReport = report && (!asParent || (report.results.length > 0 && !demo));
   return (
     <main lang={lang} className="page family">
       <div className="hero good wide">
         <Icon name="family" />
-        <h1>{strings.familyTitle[lang]}</h1>
+        <h1>{strings[asParent ? "familyTitle" : "reportTitle"][lang]}</h1>
         <p>{strings[asParent ? "familyParent" : "familyIntro"][lang]}</p>
       </div>
       {demo && <strong className="sample">{strings.sample[lang]}</strong>}
 
-      {sharing && <Sharing lang={lang} onStopped={stop} />}
+      {sharing && !opened && <Sharing lang={lang} onStopped={stop} />}
       {stopping === "done" && <p className="status" role="status">{strings.stopped[lang]}</p>}
       {stopping === "failed" && (
         <div className="card">
@@ -93,26 +96,12 @@ export function FamilyView({ lang }: { lang: Lang }) {
         </div>
       )}
 
-      {results.length > 0 && !(demo && asParent) && (
-        <>
-          <Progress history={results} lang={lang} title={strings.theirProgress[lang]} />
-          {tactic && (
-            <div className="card tip">
-              <h2>{strings.talkAbout[lang]}</h2>
-              <p>{tips[tactic][lang]}</p>
-            </div>
-          )}
-          <Rounds results={results} lang={lang} />
-        </>
-      )}
+      {showReport && <Report key={opened} report={report} lang={lang} opened={opened} />}
       {!asParent && (
-        <>
-          <div className="refresh">
-            {results.length === 0 && <p role="status">{strings[busy ? "working" : failed ? "failed" : "empty"][lang]}</p>}
-            {results.length > 0 && failed && <p role="status">{strings.failed[lang]}</p>}
-            <button className="quiet" disabled={busy} onClick={() => { setBusy(true); void load(); }}>{strings.refresh[lang]}</button>
-          </div>
-        </>
+        <div className="refresh">
+          {(failed || (busy && !report)) && <p role="status">{strings[failed ? "failed" : "working"][lang]}</p>}
+          <button className="quiet" disabled={busy} onClick={() => { setBusy(true); void load(); }}>{strings.refresh[lang]}</button>
+        </div>
       )}
       <Link className="secondary" href={`/?lang=${lang}`}>{strings[asParent ? "home" : "setUp"][lang]}</Link>
     </main>
