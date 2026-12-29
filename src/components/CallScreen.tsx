@@ -6,6 +6,7 @@ import { contactName, hidden, type Message, type RoundProps } from "./contact";
 import { Icon } from "./icons";
 import { canListen, listen } from "./listen";
 import { answerTo } from "./reply";
+import { askForMicrophone } from "./recorder";
 import { startRinging } from "./ringtone";
 import { Sheet } from "./Sheet";
 import { createSpeaker, type Sound, type Speaker } from "./speaker";
@@ -184,6 +185,9 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     if (!canListen()) switchToKeyboard("micBlocked");
     setPhase("speaking");
     const turn = ++now.turn;
+    const allowed = await askForMicrophone();
+    if (turn !== now.turn) return;
+    if (!allowed) switchToKeyboard("micBlocked");
     const sound = await now.speaker?.find(now.step, now.step.line[lang]);
     if (sound && turn === now.turn) begin(sound);
   }
