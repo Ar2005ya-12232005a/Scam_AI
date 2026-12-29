@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { generateReply } from "@/lib/ai";
+import { guessReply } from "@/lib/ai/guess";
 import { advance, resolvePath } from "@/lib/engine";
+import { findSecret } from "@/lib/secrets";
 import type { AiReply, TurnResponse } from "@/lib/types";
 import { getScenario } from "@/scenarios";
 
@@ -35,12 +37,16 @@ export async function POST(request: Request) {
     let ai: AiReply | null;
     if (input.type === "tap") {
       ai = { kind: input.kind };
+    } else if (findSecret(input.text, step.tactics.includes("data_request"))) {
+      // The browser stops these first. If one still arrives, it goes no further.
+      return answer({ status: "needs_tap" });
     } else {
       const visitorId = request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
       ai = await generateReply({ scenario, step, lang, userText: input.text, visitorId }).catch(() => null);
       const kind = ai?.kind;
       const offered = kind === "stop" || kind === "verify" || step.choices.some((c) => c.kind === kind);
-      if (!offered) ai = null;
+      // Without AI, plain rules keep the conversation going.
+      if (!offered) ai = { kind: guessReply(step, input.text) };
     }
     if (!ai) return answer({ status: "needs_tap" });
 

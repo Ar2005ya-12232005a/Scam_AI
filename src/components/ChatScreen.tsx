@@ -1,53 +1,37 @@
-"use client";
-
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { sendTurn } from "@/lib/turn";
-import type { Lang, PathEntry, Scenario, TurnRequest } from "@/lib/types";
+import { findSecret } from "@/lib/secrets";
+import type { Lang, PathEntry, Step } from "@/lib/types";
+import { contactName, hidden, type Message, type RoundProps } from "./contact";
 import { Icon } from "./icons";
+import { canListen, listen } from "./listen";
+import { answerTo, follow, type Answer } from "./reply";
 import { Sheet } from "./Sheet";
 import { strings } from "./strings";
 import "./chat.css";
 
-export interface Message {
-  from: "caller" | "user";
-  text: string;
-  /** The step this caller line belongs to. */
-  stepId?: string;
-  /** Clock time shown in the bubble. */
-  time?: string;
-}
-
-interface Props {
-  scenario: Scenario;
-  lang: Lang;
-  onEnd: (path: PathEntry[], messages: Message[]) => void;
-}
-
-/** The name as a phone would show it. The notice in the chat says everyone is made up. */
-export const contactName = (scenario: Scenario, lang: Lang) =>
-  scenario.caller[lang].replace(/\s*(\(.*\)|·.*)$/, "");
-
 const clock = (lang: Lang) =>
   new Date().toLocaleTimeString(lang === "hi" ? "hi-IN" : "en-IN", { hour: "numeric", minute: "2-digit" });
 
-export function ChatScreen({ scenario, lang, onEnd }: Props) {
-  const first = scenario.steps[scenario.start];
-  const [stepId, setStepId] = useState(first.id);
-  const [path, setPath] = useState<PathEntry[]>([]);
-  const [messages, setMessages] = useState<Message[]>(() => [{ from: "caller", text: first.line[lang], stepId: first.id, time: clock(lang) }]);
-  const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+/** Roughly how long a person takes to read, then type an answer. */
+const typingTime = (line: string) => Math.min(3200, 900 + line.length * 16);
+const pause = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-  const [slow, setSlow] = useState(false);
-  const [sheet, setSheet] = useState<"replies" | "leave" | null>(null);
-  const [pending, setPending] = useState<Message | null>(null);
+export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
+  const [step, setStep] = useState<Step>(scenario.steps[scenario.start]);
+  const [path, setPath] = useState<PathEntry[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() => [{ from: "caller", text: step.line[lang], stepId: step.id, time: clock(lang) }]);
+  const [typed, setTyped] = useState("");
+  const [typing, setTyping] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [dictating, setDictating] = useState(false);
+  const [sheet, setSheet] = useState<"help" | "leave" | null>(null);
   const thread = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const request = useRef({ id: 0 });
+  const field = useRef<HTMLInputElement>(null);
+  const live = useRef({ round: 0, stopListening: () => {} });
 
   useEffect(() => {
-    const active = request.current;
+    const active = live.current;
     const view = window.visualViewport;
     const resize = () => {
       // Pinch-zoom also shrinks the visual viewport, but must not squash the chat.
@@ -63,7 +47,8 @@ export function ChatScreen({ scenario, lang, onEnd }: Props) {
     view?.addEventListener("resize", resize);
     view?.addEventListener("scroll", resize);
     return () => {
-      active.id++;
+      active.round += 1;
+      active.stopListening();
       view?.removeEventListener("resize", resize);
       view?.removeEventListener("scroll", resize);
     };
@@ -72,68 +57,71 @@ export function ChatScreen({ scenario, lang, onEnd }: Props) {
   useEffect(() => {
     const list = thread.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages, busy, notice, slow]);
+  }, [messages, typing]);
 
-  // Stop and verify are terminal engine decisions, even without a connection.
-  function finish(kind: "stop" | "verify") {
-    request.current.id++;
-    onEnd([...path, { stepId, reply: kind }], [...messages, { from: "user", text: strings[kind === "stop" ? "ignoreChat" : "checkChat"][lang] }]);
+  function leave(kind: "stop" | "verify") {
+    live.current.round += 1;
+    onEnd([...path, { stepId: step.id, reply: kind }], [...messages, { from: "user", text: strings[kind === "stop" ? "blockChat" : "checkChat"][lang] }]);
   }
 
-  async function reply(input: TurnRequest["input"], shown: string) {
+  async function send(text: string, understood?: Answer) {
     if (busy) return;
-    const id = ++request.current.id;
+    live.current.stopListening();
     setSheet(null);
-    setBusy(true);
-    const sent: Message = { from: "user", text: shown, time: clock(lang) };
-    setPending(sent);
     setTyped("");
-    setNotice(null);
-    setSlow(false);
-    const waiting = window.setTimeout(() => setSlow(true), 3000);
-    let deadline: number | undefined;
-    try {
-      const timeout = new Promise<never>((_, reject) => {
-        deadline = window.setTimeout(() => reject(new Error("timeout")), 15000);
-      });
-      const [turn] = await Promise.all([
-        Promise.race([sendTurn({ scenarioId: scenario.id, lang, path, input }), timeout]),
-        new Promise(resolve => window.setTimeout(resolve, 550)),
-      ]);
-      if (id !== request.current.id) return;
-      if (turn.status === "needs_tap") {
-        setNotice(strings.needsTap[lang]);
-        setSheet("replies");
-        if (input.type === "text") setTyped(input.text);
-        return;
-      }
-      const nextPath = [...path, { stepId, reply: turn.reply }];
-      const nextMessages: Message[] = [...messages, sent];
-      if (turn.status === "ended") {
-        onEnd(nextPath, nextMessages);
-        return;
-      }
-      setPath(nextPath);
-      setMessages([...nextMessages, { from: "caller", text: turn.line, stepId: turn.stepId, time: clock(lang) }]);
-      setStepId(turn.stepId);
-    } catch {
-      if (id !== request.current.id) return;
-      setNotice(strings.failed[lang]);
-      if (input.type === "text") setTyped(input.text);
-    } finally {
-      window.clearTimeout(waiting);
-      window.clearTimeout(deadline);
-      if (id === request.current.id) setBusy(false);
+    const secret = findSecret(text, step.tactics.includes("data_request"));
+    if (secret) {
+      live.current.round += 1;
+      onSecret(path, [...messages, { from: "user", text: hidden(secret, lang) }], step, secret);
+      return;
     }
+    const round = ++live.current.round;
+    const sent: Message[] = [...messages, { from: "user", text, time: clock(lang) }];
+    setMessages(sent);
+    setBusy(true);
+    // First the ticks turn blue, then they start typing.
+    const started = performance.now();
+    window.setTimeout(() => { if (round === live.current.round) setTyping(true); }, 700);
+    const answer = understood ?? await answerTo(scenario, step, lang, path, text);
+    const spent = performance.now() - started;
+    await pause(answer.status === "next" ? Math.max(300, 700 + typingTime(answer.line) - spent) : Math.max(0, 1100 - spent));
+    if (round !== live.current.round) return;
+    setTyping(false);
+    setBusy(false);
+    const nextPath = [...path, { stepId: step.id, reply: answer.reply }];
+    if (answer.status === "ended") {
+      onEnd(nextPath, sent);
+      return;
+    }
+    navigator.vibrate?.(40);
+    setPath(nextPath);
+    setStep(answer.step);
+    setMessages([...sent, { from: "caller", text: answer.line, stepId: answer.step.id, time: clock(lang) }]);
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const text = typed.trim();
-    if (text) void reply({ type: "text", text }, text);
+    if (typed.trim()) void send(typed.trim());
   }
 
-  const shown = busy && pending ? [...messages, pending] : messages;
+  function dictate() {
+    if (dictating) {
+      live.current.stopListening();
+      setDictating(false);
+      return;
+    }
+    if (!canListen()) {
+      field.current?.focus();
+      return;
+    }
+    setDictating(true);
+    // What was heard waits in the box, so it can be read before sending.
+    live.current.stopListening = listen(lang, {
+      onHearing: setTyped,
+      onText: (text) => { setTyped(text); setDictating(false); },
+      onFail: () => { setDictating(false); field.current?.focus(); },
+    });
+  }
 
   const name = contactName(scenario, lang);
 
@@ -146,68 +134,64 @@ export function ChatScreen({ scenario, lang, onEnd }: Props) {
         </button>
         <div className="wa-who">
           <h1>{name}</h1>
-          <p>{strings.practice[lang]}</p>
+          <p>{typing ? strings.typing[lang] : <>{strings.online[lang]} · {strings.practice[lang]}</>}</p>
         </div>
         {/* Scenery only, like the icons in the text box: they are not buttons. */}
-        <span className="wa-icons"><Icon name="video" /><Icon name="phone" /><Icon name="menu" /></span>
+        <span className="wa-icons"><Icon name="video" /><Icon name="phone" /></span>
+        <button className="wa-more" onClick={() => setSheet("help")} aria-label={strings.needHelp[lang]}><Icon name="menu" /></button>
       </header>
+      <div className="wa-unknown">
+        <p>{strings.notContact[lang]}</p>
+        <button className="wa-block" onClick={() => leave("stop")}>{strings.blockChat[lang]}</button>
+        <button onClick={() => leave("verify")}>{strings.checkChat[lang]}</button>
+      </div>
       <div className="wa-scroll" ref={thread} tabIndex={0} role="region" aria-label={strings.conversation[lang]}>
         <p className="wa-day">{strings.today[lang]}</p>
         <p className="wa-notice">{strings.chatNotice[lang]}</p>
         <ol aria-live="polite">
-          {shown.map((message, index) => (
-            <li key={index} className={message.from}>
-              <span className="sr-only">{message.from === "user" ? strings.self[lang] : name}: </span>
-              {message.text}
-              <span className="wa-meta">
-                {message.time}
-                {message.from === "user" && (
-                  <svg viewBox="0 0 26 18" aria-hidden="true" className={busy && message === pending ? undefined : "wa-read"}>
-                    <path d={busy && message === pending ? "M6 10l4 4L20 4" : "M2 10l4 4L16 4M11 13l1 1L22 4"} />
-                  </svg>
-                )}
-              </span>
-            </li>
-          ))}
-          {busy && (
-            <li className="caller">
-              {slow ? strings.waiting[lang] : (
-                <><span className="sr-only">{strings.typing[lang]}</span><span className="wa-dots"><i /><i /><i /></span></>
-              )}
-            </li>
-          )}
+          {messages.map((message, index) => {
+            const unread = busy && !typing && index === messages.length - 1;
+            return (
+              <li key={index} className={message.from}>
+                <span className="sr-only">{message.from === "user" ? strings.self[lang] : name}: </span>
+                {message.text}
+                <span className="wa-meta">
+                  {message.time}
+                  {message.from === "user" && (
+                    <svg viewBox="0 0 26 18" aria-hidden="true" className={unread ? undefined : "wa-read"}>
+                      <path d="M2 10l4 4L16 4M11 13l1 1L22 4" />
+                    </svg>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+          {typing && <li className="caller"><span className="sr-only">{strings.typing[lang]}</span><span className="wa-dots"><i /><i /><i /></span></li>}
         </ol>
-      </div>
-      {notice && !sheet && <p role="alert">{notice}</p>}
-      <div className="wa-chips">
-        <button disabled={busy} onClick={() => setSheet("replies")}>{strings.replies[lang]}</button>
-        <button onClick={() => finish("verify")}>{strings.checkChat[lang]}</button>
-        <button onClick={() => finish("stop")}>{strings.ignoreChat[lang]}</button>
       </div>
       <form onSubmit={submit}>
         <div className="wa-field">
           <Icon name="smile" />
           {/* readOnly, not disabled, so the keyboard stays open between messages. */}
-          <input value={typed} maxLength={300} readOnly={busy} autoComplete="off" enterKeyHint="send"
+          <input ref={field} value={typed} maxLength={300} readOnly={busy || dictating} autoComplete="off" enterKeyHint="send"
             onChange={(e) => setTyped(e.target.value)}
-            placeholder={strings.message[lang]} aria-label={strings.message[lang]} />
+            placeholder={strings[dictating ? "speakNow" : "message"][lang]} aria-label={strings.message[lang]} />
           <Icon name="clip" />
-          {!typed && <><Icon name="rupee" /><Icon name="camera" /></>}
+          {!typed && <Icon name="camera" />}
         </div>
-        {typed.trim() ? (
+        {typed.trim() && !dictating ? (
           <button aria-label={strings.send[lang]} onPointerDown={(e) => e.preventDefault()}><Icon name="send" /></button>
         ) : (
-          // There is no voice recording here, so the microphone offers the ready-made replies.
-          <button type="button" disabled={busy} aria-label={strings.replies[lang]} onClick={() => setSheet("replies")}>
-            <Icon name="mic" />
-          </button>
+          <button type="button" className={dictating ? "wa-hearing" : undefined} disabled={busy} aria-pressed={dictating}
+            aria-label={strings.speak[lang]} onClick={dictate}><Icon name="mic" /></button>
         )}
       </form>
-      {sheet === "replies" && (
-        <Sheet title={strings.replies[lang]} onClose={() => setSheet(null)}>
-          {notice && <p role="alert">{notice}</p>}
-          {scenario.steps[stepId].choices.map((choice) => (
-            <button key={choice.kind} onClick={() => reply({ type: "tap", kind: choice.kind }, choice.text[lang])}>
+      {sheet === "help" && (
+        <Sheet title={strings.needHelp[lang]} onClose={() => setSheet(null)}>
+          <p>{strings.helpHow[lang]}</p>
+          {step.choices.map((choice) => (
+            <button key={choice.kind} disabled={busy}
+              onClick={() => void send(choice.text[lang], follow(scenario, step, lang, choice.kind))}>
               {choice.text[lang]}
             </button>
           ))}
@@ -215,8 +199,8 @@ export function ChatScreen({ scenario, lang, onEnd }: Props) {
       )}
       {sheet === "leave" && (
         <Sheet title={strings.leaveChat[lang]} onClose={() => setSheet(null)}>
-          <button onClick={() => finish("verify")}>{strings.checkChat[lang]}</button>
-          <button onClick={() => finish("stop")}>{strings.ignoreChat[lang]}</button>
+          <button onClick={() => leave("verify")}>{strings.verifyChat[lang]}</button>
+          <button onClick={() => leave("stop")}>{strings.blockChat[lang]}</button>
           <button onClick={() => setSheet(null)}>{strings.stayChat[lang]}</button>
         </Sheet>
       )}

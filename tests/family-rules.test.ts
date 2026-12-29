@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-/** Runs the real schema.sql on an in-memory Postgres, with a stand-in for Supabase auth. */
+/** Runs the real schema.sql and invites.sql on an in-memory Postgres, with a stand-in for Supabase auth. */
 const schema = readFileSync("supabase/schema.sql", "utf8");
+const invites = readFileSync("supabase/invites.sql", "utf8");
 const parent = "00000000-0000-4000-8000-000000000001";
 const child = "00000000-0000-4000-8000-000000000002";
 const stranger = "00000000-0000-4000-8000-000000000003";
@@ -25,6 +26,8 @@ beforeAll(async () => {
     alter default privileges in schema public grant all on functions to anon, authenticated;
   `);
   await db.exec(schema);
+  await db.exec(invites);
+  await db.exec(invites); // It says it is safe to run twice.
 }, 30_000);
 afterAll(() => db.close());
 
@@ -130,6 +133,70 @@ describe("family access rules", () => {
     await expect(as(child, "delete from join_attempts")).rejects.toThrow(/permission denied/);
     await expect(as(child, "select hash_family_code('x')")).rejects.toThrow(/permission denied/);
     for (const sql of ["select * from results", "select create_family_code()", "select join_family('x')", "select stop_sharing()"]) {
+      await expect(as(null, sql)).rejects.toThrow(/permission denied/);
+    }
+  });
+});
+
+const newInvite = async (user = child) => (await as<{ token: string }>(user, "select * from create_family_invite()"))[0].token;
+const accept = async (user: string, token: string) => (await as<{ r: string }>(user, "select accept_family_invite($1) as r", [token]))[0].r;
+
+describe("family invite links", () => {
+  it("shares nothing until the parent agrees, then only with the sender", async () => {
+    const token = await newInvite();
+    await expect(save(parent)).rejects.toThrow(/row-level security/);
+    expect(await accept(parent, token)).toBe("ok");
+    await save(parent);
+    expect(await results(child)).toHaveLength(1);
+    expect(await results(stranger)).toHaveLength(0);
+  });
+
+  it("works for one person, within 7 days, and never for the sender", async () => {
+    const token = await newInvite();
+    expect(await accept(child, token)).toBe("own");
+    expect(await accept(parent, "0".repeat(32))).toBe("invalid");
+    expect(await accept(parent, token)).toBe("ok");
+    expect(await accept(stranger, token)).toBe("invalid");
+
+    const late = await newInvite();
+    await db.exec("update family_invites set expires_at = now() - interval '1 second'");
+    expect(await accept(stranger, late)).toBe("invalid");
+  });
+
+  it("lets the parent stop, and agree again later", async () => {
+    const token = await newInvite();
+    await accept(parent, token);
+    await save(parent);
+    await as(parent, "select stop_sharing()");
+    expect(await results(child)).toHaveLength(0);
+    await expect(save(parent)).rejects.toThrow(/row-level security/);
+    expect(await accept(parent, token)).toBe("ok");
+    await save(parent);
+    expect(await results(child)).toHaveLength(1);
+  });
+
+  it("shows the sender one parent at a time", async () => {
+    await accept(parent, await newInvite());
+    await save(parent);
+    const second = await newInvite();
+    expect(await results(child)).toHaveLength(1);
+    await accept(stranger, second);
+    expect(await results(child)).toHaveLength(0);
+  });
+
+  it("keeps only the newest five links", async () => {
+    const first = await newInvite();
+    const second = await newInvite();
+    for (let i = 0; i < 4; i++) await newInvite();
+    expect(await accept(parent, first)).toBe("invalid");
+    expect(await accept(parent, second)).toBe("ok");
+  });
+
+  it("gives no way round the functions", async () => {
+    await newInvite();
+    await expect(as(child, "select * from family_invites")).rejects.toThrow(/permission denied/);
+    await expect(as(parent, "delete from family_invites")).rejects.toThrow(/permission denied/);
+    for (const sql of ["select create_family_invite()", "select accept_family_invite('x')"]) {
       await expect(as(null, sql)).rejects.toThrow(/permission denied/);
     }
   });

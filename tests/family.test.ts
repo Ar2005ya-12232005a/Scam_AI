@@ -83,4 +83,22 @@ describe("with Supabase settings", () => {
     rpc.mockResolvedValueOnce({ data, error: null });
     await expect(family.joinFamily("ABC")).rejects.toThrow(message);
   });
+
+  it("starts sharing when a parent accepts a link, and remembers which one", async () => {
+    rpc.mockResolvedValueOnce({ data: "ok", error: null });
+    expect(family.hasAccepted("abc123")).toBe(false);
+    await family.acceptInvite("abc123");
+    expect(family.hasAccepted("abc123")).toBe(true);
+    expect(family.hasAccepted("other1")).toBe(false);
+    await family.saveResult(result);
+    expect(insert).toHaveBeenCalledTimes(1);
+    await family.stopSharing();
+    expect(family.hasAccepted("abc123")).toBe(false);
+  });
+
+  it.each([["invalid", "invalid_invite"], ["own", "own_invite"]])("shares nothing when a link is %s", async (data, message) => {
+    rpc.mockResolvedValueOnce({ data, error: null });
+    await expect(family.acceptInvite("abc123")).rejects.toThrow(message);
+    expect(family.isSharing()).toBe(false);
+  });
 });

@@ -4,13 +4,14 @@ import { sampleSummary } from "./sample";
 
 /**
  * Family sharing. Call from the browser only. The rules that protect the data
- * live in supabase/schema.sql, not here.
+ * live in supabase/schema.sql and invites.sql, not here.
  *
  * Every function rejects with an Error on failure. joinFamily uses the messages
- * "invalid_code" and "too_many_tries". Without Supabase settings, sample data is used.
+ * "invalid_code" and "too_many_tries"; acceptInvite uses "invalid_invite" and "own_invite". Without Supabase settings, sample data is used.
  */
 
 const SHARING_KEY = "scam-vaccine:sharing";
+const INVITE_KEY = "scam-vaccine:invite";
 
 let client: SupabaseClient | null = null;
 
@@ -36,7 +37,8 @@ async function signIn(supabase: SupabaseClient): Promise<void> {
   if (error) throw error;
 }
 
-function isSharing(): boolean {
+/** Parent: whether finished rounds are being shared from this phone. */
+export function isSharing(): boolean {
   try {
     return localStorage.getItem(SHARING_KEY) === "on";
   } catch {
@@ -50,6 +52,43 @@ function setSharing(on: boolean): void {
     else localStorage.removeItem(SHARING_KEY);
   } catch {
     // Without storage, rounds are simply not shared.
+  }
+}
+
+/** Child: make a link token to send to a parent. Nothing is shared until they accept it. */
+export async function createInvite(): Promise<FamilyCode> {
+  const supabase = getClient();
+  if (!supabase) return { code: "SAMPLE", expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString() };
+  await signIn(supabase);
+  const { data, error } = await supabase
+    .rpc("create_family_invite")
+    .single<{ token: string; expires_at: string }>();
+  if (error) throw error;
+  return { code: data.token, expiresAt: data.expires_at };
+}
+
+/** Parent: agree to share rounds from now on with whoever sent this link. */
+export async function acceptInvite(token: string): Promise<void> {
+  const supabase = getClient();
+  if (supabase) {
+    await signIn(supabase);
+    const { data, error } = await supabase.rpc("accept_family_invite", { token });
+    if (error) throw error;
+    if (data === "own") throw new Error("own_invite");
+    if (data !== "ok") throw new Error("invalid_invite");
+  }
+  setSharing(true);
+  try {
+    localStorage.setItem(INVITE_KEY, token);
+  } catch {}
+}
+
+/** Parent: true when they said yes to this link and still share, so it need not ask again. */
+export function hasAccepted(token: string): boolean {
+  try {
+    return isSharing() && localStorage.getItem(INVITE_KEY) === token;
+  } catch {
+    return false;
   }
 }
 
