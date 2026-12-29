@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Scenario, Text } from "@/lib/types";
+import { pickNextScenario } from "@/lib/engine";
+import type { RoundResult, Scenario, Text } from "@/lib/types";
 import { scenarios } from "@/scenarios";
 
 function allText(s: Scenario): Text[] {
@@ -16,6 +17,24 @@ function allText(s: Scenario): Text[] {
 
 it("has unique scenario ids", () => {
   expect(new Set(scenarios.map((s) => s.id)).size).toBe(scenarios.length);
+});
+
+it("mixes calls and chats, and plays every scenario", () => {
+  const history: RoundResult[] = [];
+  for (let i = 0; i < 24; i++) {
+    const { id, truth } = pickNextScenario(history, scenarios);
+    history.push({
+      scenarioId: id, lang: "hi", truth, trust: "calibrated", endedBy: "stop",
+      keyStepId: null, seen: [], missed: [], finishedAt: "2026-12-29T00:00:00.000Z",
+    });
+  }
+  const channels = history.map((r) => scenarios.find((s) => s.id === r.scenarioId)?.channel);
+  channels.slice(2).forEach((c, i) => {
+    if (c === "call") expect(channels.slice(i, i + 2)).not.toEqual(["call", "call"]);
+  });
+  expect(new Set(channels.slice(0, 2)).size).toBe(2);
+  expect(new Set(history.slice(0, 5).map((r) => r.scenarioId)).size).toBe(5);
+  expect(new Set(history.map((r) => r.scenarioId)).size).toBe(scenarios.length);
 });
 
 describe.each(scenarios.map((s) => [s.id, s] as const))("%s", (_id, scenario) => {

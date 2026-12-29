@@ -126,6 +126,15 @@ describe("pickNextScenario", () => {
     expect(pickNextScenario([played(arrest)], all).id).toBe("card-genuine");
   });
 
+  it("takes turns between calls and chats", () => {
+    const call = (s: Scenario): Scenario => ({ ...s, channel: "call" });
+    const mixed = [call(cardReal), call(arrest), call(scenario("arrest-b", { family: "arrest" })), kycA, kycB, kycReal];
+    expect(pickNextScenario([played(arrest)], mixed).id).toBe("kyc-genuine");
+    expect(pickNextScenario([played(arrest), played(kycReal)], mixed).id).toBe("arrest-b");
+    const missed = { seen: ["fear"], missed: ["fear"] } satisfies Partial<RoundResult>;
+    expect(pickNextScenario([played(kycReal), played(arrest, missed)], mixed).channel).toBe("chat");
+  });
+
   it("targets the weakest tactic", () => {
     const history = [played(kycA, { seen: ["data_request"], missed: ["data_request"] }), played(kycReal)];
     expect(pickNextScenario(history, all).id).toBe("kyc-b");
