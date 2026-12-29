@@ -63,7 +63,7 @@ export const arrestA: Scenario = {
       id: "proof",
       line: {
         hi: "यह विशेष साइबर कोर्ट का आदेश है। स्क्रीन पर केस नंबर दिख रहा है। बहस बंद कीजिए, वरना पुलिस टीम घर भेजनी पड़ेगी।",
-        en: "This is a special cyber court order. You can see the case number on screen. Stop arguing or we will have to send a police team home.",
+        en: "This is a special cyber court order. You can see the case number on screen. Stop arguing or we will have to send a police team to your home.",
       },
       tactics: ["authority", "fear"],
       signal: "clear",

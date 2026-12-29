@@ -6,8 +6,8 @@ export const cardGenuine: Scenario = {
     truth: "genuine",
     channel: "call",
     caller: {
-        hi: "नीलगगन ग्रामीण बैंक · कार्ड सुरक्षा (काल्पनिक)",
-        en: "Neelgagan Gramin Bank · Card Security (fictional)",
+        hi: "अनजान नंबर · फ़ोन कॉल",
+        en: "Unknown number · Phone call",
     },
     start: "open",
     steps: {

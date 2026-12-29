@@ -5,7 +5,7 @@ export const kycB: Scenario = {
     family: "kyc",
     truth: "scam",
     channel: "chat",
-    caller: { hi: "जनता सहकारी बैंक (काल्पनिक)", en: "Janta Sahakari Bank (fictional)" },
+    caller: { hi: "नीलगगन ग्रामीण बैंक (काल्पनिक)", en: "Neelgagan Gramin Bank (fictional)" },
     start: "notice",
     steps: {
         notice: {
