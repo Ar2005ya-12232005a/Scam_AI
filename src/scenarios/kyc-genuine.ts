@@ -12,15 +12,15 @@ export const kycGenuine: Scenario = {
     reminder: {
       id: "reminder",
       line: {
-        hi: "प्रिय ग्राहक, आपके खाते का KYC अगले महीने अपडेट होना है। कृपया अपने आधार की कॉपी लेकर अपनी शाखा में आएँ।",
+        hi: "प्रिय ग्राहक, आपके खाते का KYC अगले महीने अपडेट होना है। कृपया अपने पहचान पत्र की कॉपी लेकर अपनी शाखा में आएँ।",
         en: "Dear customer, your account's KYC is due for an update next month. Please visit your branch with a copy of your ID.",
       },
       tactics: [],
       signal: "none",
       choices: [
-        { kind: "question", text: { hi: "क्या मैं यह फ़ोन पर कर सकता हूँ?", en: "Can I do this over the phone?" }, next: "no-phone" },
-        { kind: "resist", text: { hi: "मुझे कैसे पता कि आप सच में बैंक से हैं?", en: "How do I know you are really the bank?" }, next: "proof" },
-        { kind: "comply", text: { hi: "ठीक है, मैं शाखा में आ जाऊँगा।", en: "Okay, I will come to the branch." }, next: "end" },
+        { kind: "question", text: { hi: "क्या यह काम फ़ोन पर हो सकता है?", en: "Can I do this over the phone?" }, next: "no-phone" },
+        { kind: "resist", text: { hi: "यह संदेश सच में बैंक से है, यह कैसे पता चले?", en: "How do I know you are really the bank?" }, next: "proof" },
+        { kind: "comply", text: { hi: "ठीक है, शाखा में ही करवाना है।", en: "Okay, I will come to the branch." }, next: "end" },
       ],
     },
     "no-phone": {
@@ -33,20 +33,20 @@ export const kycGenuine: Scenario = {
       signal: "none",
       choices: [
         { kind: "question", text: { hi: "शाखा कब खुली रहती है?", en: "When is the branch open?" }, next: "hours" },
-        { kind: "comply", text: { hi: "ठीक है, मैं शाखा में आ जाऊँगा।", en: "Okay, I will come to the branch." }, next: "end" },
+        { kind: "comply", text: { hi: "ठीक है, शाखा में आ जाएँगे।", en: "Okay, I will come to the branch." }, next: "end" },
       ],
     },
     proof: {
       id: "proof",
       line: {
-        hi: "पूछना सही है। आप अपनी पासबुक पर छपे नंबर पर फ़ोन करके या शाखा में आकर इसकी पुष्टि कर सकते हैं।",
+        hi: "पूछना बिल्कुल सही है। आप अपनी पासबुक पर छपे नंबर पर फ़ोन करके या शाखा में आकर इसकी पुष्टि कर सकते हैं।",
         en: "You are right to ask. You can confirm this by calling the number printed on your passbook, or at your branch.",
       },
       tactics: [],
       signal: "none",
       choices: [
         { kind: "question", text: { hi: "शाखा कब खुली रहती है?", en: "When is the branch open?" }, next: "hours" },
-        { kind: "comply", text: { hi: "ठीक है, मैं पुष्टि कर लूँगा।", en: "Okay, I will confirm it." }, next: "end" },
+        { kind: "comply", text: { hi: "ठीक है, खुद पुष्टि कर लेते हैं।", en: "Okay, I will confirm it." }, next: "end" },
       ],
     },
     hours: {
@@ -58,7 +58,7 @@ export const kycGenuine: Scenario = {
       tactics: [],
       signal: "none",
       choices: [
-        { kind: "comply", text: { hi: "धन्यवाद, मैं आ जाऊँगा।", en: "Thank you, I will come." }, next: "end" },
+        { kind: "comply", text: { hi: "धन्यवाद, शाखा में आ जाएँगे।", en: "Thank you, I will come." }, next: "end" },
       ],
     },
   },
