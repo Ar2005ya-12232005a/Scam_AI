@@ -15,8 +15,8 @@ export interface RoundProps {
   scenario: Scenario;
   lang: Lang;
   onEnd: (path: PathEntry[], messages: Message[]) => void;
-  /** The user was giving away a secret, so the round stopped before it was sent. */
-  onSecret: (path: PathEntry[], messages: Message[], step: Step, secret: SecretKind) => void;
+  /** The user was giving away a secret, so the round stopped before it was sent. "practice" is our made-up OTP. */
+  onSecret: (path: PathEntry[], messages: Message[], step: Step, secret: SecretKind | "practice") => void;
 }
 
 export const contactName = (scenario: Scenario, lang: Lang) =>

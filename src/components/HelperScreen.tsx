@@ -14,7 +14,7 @@ interface Props {
   scenario: Scenario;
   result: RoundResult;
   messages: Message[];
-  secret?: SecretKind;
+  secret?: SecretKind | "practice";
   lang: Lang;
   done: number;
   rounds: number;
@@ -95,7 +95,7 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
       const response = await fetch("/api/ask", {
         method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
-          scenarioId: scenario.id, lang, outcome: secret ? "leaked" : outcome(result), question,
+          scenarioId: scenario.id, lang, outcome: secret ? (secret === "practice" ? "gave" : "leaked") : outcome(result), question,
           stepIds: messages.flatMap((message) => message.stepId ?? []), earlier: now.talk.slice(-2),
         }),
       });
@@ -157,7 +157,7 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
     <section className="page helper">
       <div className={`hero ${secret ? "stop" : scam ? "scam" : "good"}`}>
         <Icon name={secret ? "hand" : scam ? "warn" : "check"} />
-        <h1 tabIndex={-1} ref={heading}>{strings[secret ? "secretTitle" : result.truth][lang]}</h1>
+        <h1 tabIndex={-1} ref={heading}>{strings[secret ? (secret === "practice" ? "gaveCodeTitle" : "secretTitle") : result.truth][lang]}</h1>
       </div>
       <div className="card words">
         <button className="again" onClick={() => void tell()} aria-label={strings.hearAgain[lang]}><Icon name="speaker" /></button>

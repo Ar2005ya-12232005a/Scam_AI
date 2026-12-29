@@ -29,6 +29,8 @@ function preview(scenario: Scenario, messages: Message[], lang: Lang) {
 
 export function ReplayScreen({ scenario, result, messages, lang, onNext }: Props) {
   const [revealed, setRevealed] = useState(false);
+  // A caller may push several times on one step: mark the first, where stopping was already right.
+  const flaggedAt = messages.findIndex((m) => m.from === "caller" && m.stepId === result.keyStepId);
   const thread = useRef<HTMLOListElement>(null);
   const marker = useRef<HTMLLIElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -62,7 +64,7 @@ export function ReplayScreen({ scenario, result, messages, lang, onNext }: Props
         <p className="past-name">{name} · {strings.replay[lang]}</p>
         <ol ref={thread} tabIndex={0} aria-label={strings.conversation[lang]}>
           {messages.map((message, i) => {
-            const flagged = key !== null && message.stepId === key;
+            const flagged = key !== null && i === flaggedAt;
             const show = flagged || (early && i === messages.length - 1);
             return (
               <li key={i} ref={show ? marker : null} className={flagged ? "caller flagged" : message.from}>

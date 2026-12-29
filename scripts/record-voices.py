@@ -21,7 +21,7 @@ LIST = AUDIO / "lines.json"
 # One voice for every caller, so it never reveals who is real before the replay.
 VOICE = {"hi": "hm_omega", "en": "am_michael"}
 # English words inside Hindi lines must be spelled in Hindi, or they are misread.
-SAY = {"SIM": "सिम"}
+SAY = {"SIM": "सिम", "OTP": "ओटीपी"}
 
 READ_LINES = """
 import { readdirSync } from "node:fs";

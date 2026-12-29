@@ -72,6 +72,10 @@ function numbers(text: string): string[] {
 
 const isPhone = (n: string) => /^(?:0|91)?[6-9]\d{9}$/.test(n);
 
+/** They are giving away the practice code from the screen, or a good part of it. */
+export const saysCode = (text: string, code: string): boolean =>
+  numbers(text).some((n) => n.includes(code) || (n.length >= 4 && code.includes(n)));
+
 /** `asked` is true when the caller has just asked for private details. */
 export function findSecret(text: string, asked: boolean): SecretKind | null {
   const plain = toAscii(text).toLowerCase().normalize("NFC");

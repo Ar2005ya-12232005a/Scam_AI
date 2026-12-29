@@ -10,6 +10,7 @@ export const outcomeFacts = {
   fooled: "They went along with the scam. Nothing was really lost, because it was practice.",
   trusted: "They handled a genuine contact sensibly.",
   doubted: "They ignored a genuine contact without checking.",
+  gave: "They gave the caller the OTP on the screen. It was a made-up practice one, so nothing was lost.",
   leaked: "They were about to give away a secret. The app stopped it before it was sent.",
 };
 
