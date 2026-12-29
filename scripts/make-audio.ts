@@ -30,10 +30,10 @@ function parseArgs(argv: string[]): { force: boolean; onlyScenario: string | nul
     if (arg === "--force") {
       force = true;
     } else if (arg === "--scenario") {
-      onlyScenario = argv[i + 1] ?? null;
+      onlyScenario = argv[i + 1] ?? "";
       i += 1;
     } else if (arg.startsWith("--scenario=")) {
-      onlyScenario = arg.slice("--scenario=".length) || null;
+      onlyScenario = arg.slice("--scenario=".length);
     }
   }
   return { force, onlyScenario };
@@ -102,6 +102,10 @@ async function main() {
   }
 
   const { force, onlyScenario } = parseArgs(process.argv.slice(2));
+  if (onlyScenario === "") {
+    console.error("--scenario needs an id, for example: --scenario arrest-a");
+    process.exit(1);
+  }
   const targets = scenarios.filter(
     (s) => s.channel === "call" && (onlyScenario === null || s.id === onlyScenario),
   );

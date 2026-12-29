@@ -1,4 +1,4 @@
-import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import type { AiInput, AiReply, ReplyKind } from "@/lib/types";
 import { allowAiRequest } from "./limits";
@@ -84,7 +84,8 @@ export async function generateReply(input: AiInput): Promise<AiReply | null> {
     "verify",
   ];
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
-  const safeUserText = hideDigits(input.userText);
+  // Without angle brackets the reply cannot close its <user_reply> tag early.
+  const safeUserText = hideDigits(input.userText).replace(/[<>]/g, " ");
 
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -100,15 +101,16 @@ export async function generateReply(input: AiInput): Promise<AiReply | null> {
         thinkingConfig: {
           thinkingLevel: ThinkingLevel.MINIMAL,
         },
+        // Standard JSON Schema: type names are lowercase, unlike the SDK's `Type` enum.
         responseJsonSchema: {
-          type: Type.OBJECT,
+          type: "object",
           properties: {
             kind: {
-              type: Type.STRING,
+              type: "string",
               enum: allowedKinds,
             },
             line: {
-              type: Type.STRING,
+              type: "string",
             },
           },
           required: ["kind"],

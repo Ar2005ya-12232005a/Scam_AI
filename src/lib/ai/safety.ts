@@ -3,8 +3,8 @@ import type { Lang } from "@/lib/types";
 const MAX_LINE_CHARS = 260;
 const MAX_SENTENCES = 2;
 
-const LINK_PATTERN =
-  /https?:\/\/|ftp:\/\/|\bwww\.|\b[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(?:com|in|net|org|xyz|co|gov|edu|info|biz|me|io|ly|gl|app|link|site|online|top|club|shop|vip|apk)\b/i;
+/** Any "word.word" counts as a link, so an unusual domain ending cannot slip through. */
+const LINK_PATTERN = /[a-z]+:\/\/|\bwww\.|[a-z0-9-]\.[a-z]{2,}/i;
 
 const UPI_OR_EMAIL_PATTERN = /[^\s@]+@[^\s@]+/;
 
@@ -36,7 +36,7 @@ export function hideDigits(text: string): string {
 }
 
 function hasLongDigitRun(text: string): boolean {
-  const collapsed = text.replace(/(?<=\p{Nd})[\s-]+(?=\p{Nd})/gu, "");
+  const collapsed = text.replace(/(?<=\p{Nd})[\s\p{P}+]+(?=\p{Nd})/gu, "");
   return /\p{Nd}{4,}/u.test(collapsed);
 }
 
@@ -59,11 +59,11 @@ export function checkLineSafety(line: string, lang: Lang): UnsafeReason | null {
   if (REAL_NAMES_EN.test(trimmed) || REAL_NAMES_HI.test(trimmed)) return "real_name";
 
   if (lang === "en") {
-    if (DEVANAGARI_PATTERN.test(trimmed)) return "wrong_script";
+    if (/(?!\p{Script=Latin})\p{L}/u.test(trimmed)) return "wrong_script";
   } else {
     if (!DEVANAGARI_PATTERN.test(trimmed)) return "wrong_script";
     const withoutAcronyms = trimmed.replace(ALLOWED_HI_ACRONYMS, "");
-    if (/[A-Za-z]/.test(withoutAcronyms)) return "wrong_script";
+    if (/(?!\p{Script=Devanagari})\p{L}/u.test(withoutAcronyms)) return "wrong_script";
   }
 
   return null;
