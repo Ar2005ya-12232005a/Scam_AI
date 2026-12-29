@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { createFamilyCode, getFamilySummary, joinFamily, stopSharing } from "@/lib/family";
 import { weakestTactic } from "@/lib/engine";
 import type { FamilyCode, FamilySummary, Lang } from "@/lib/types";
-import { TrustDial } from "./CompassScreen";
+import { Icon } from "./icons";
+import { Progress } from "./Progress";
 import { strings, tips } from "./strings";
 
 const demo = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -29,10 +30,11 @@ function Invitation({ invite, lang }: { invite: FamilyCode; lang: Lang }) {
 
   if (expired) return <p role="status">{strings.expired[lang]}</p>;
   return (
-    <div className="sv-code">
+    <div className="card code">
       <output>{invite.code}</output>
-      <p>{strings.expires[lang]} {new Date(invite.expiresAt).toLocaleTimeString(lang === "hi" ? "hi-IN" : "en-IN")}</p>
-      <button onClick={copy}>{strings.copy[lang]}</button>
+      <p>{strings.codeHow[lang]}</p>
+      <p>{strings.expires[lang]} <strong>{new Date(invite.expiresAt).toLocaleTimeString(lang === "hi" ? "hi-IN" : "en-IN", { hour: "numeric", minute: "2-digit" })}</strong></p>
+      <button className="secondary" onClick={copy}>{strings.copy[lang]}</button>
       {notice && <p role="status">{notice}</p>}
     </div>
   );
@@ -84,9 +86,13 @@ export function FamilyView({ lang }: { lang: Lang }) {
   }
 
   return (
-    <main lang={lang} className="sv-review sv-family">
-      <h1>{strings.family[lang]}</h1>
-      <div className="sv-roles">
+    <main lang={lang} className="page family">
+      <div className="hero good">
+        <Icon name="family" />
+        <h1>{strings.familyTitle[lang]}</h1>
+        <p>{strings.familyIntro[lang]}</p>
+      </div>
+      <div className="roles">
         {(["parent", "child"] as const).map(role => (
           <button key={role} disabled={busy} aria-pressed={parent === (role === "parent")}
             onClick={() => {
@@ -96,51 +102,58 @@ export function FamilyView({ lang }: { lang: Lang }) {
               setConsent(false);
               setSummary(null);
               setCode("");
-            }}>{strings[role][lang]}</button>
+            }}><Icon name={role === "parent" ? "share" : "eye"} />{strings[role][lang]}</button>
         ))}
       </div>
-      {(demo || summary?.isSample) && <strong className="sv-sample">{strings.sample[lang]}</strong>}
+      {(demo || summary?.isSample) && <strong className="sample">{strings.sample[lang]}</strong>}
       {parent ? (
         <>
-          <p>{strings.consentInfo[lang]}</p>
           {invite && <Invitation key={invite.expiresAt} invite={invite} lang={lang} />}
-          <label className="sv-agree">
-            <input type="checkbox" checked={consent} disabled={busy || confirm} onChange={e => setConsent(e.target.checked)} />
-            {strings.consent[lang]}
-          </label>
-          <button disabled={!consent || busy || confirm} onClick={() => run("create")}>{strings.generate[lang]}</button>
+          <div className="card">
+            <ul className="facts">
+              <li><Icon name="eye" />{strings.canSee[lang]}</li>
+              <li><Icon name="lock" />{strings.cannotSee[lang]}</li>
+              <li><Icon name="retry" />{strings.howLong[lang]}</li>
+            </ul>
+            <label className="agree">
+              <input type="checkbox" checked={consent} disabled={busy || confirm} onChange={e => setConsent(e.target.checked)} />
+              {strings.consent[lang]}
+            </label>
+            <button className="primary" disabled={!consent || busy || confirm} onClick={() => run("create")}>{strings.generate[lang]}</button>
+          </div>
           {confirm ? (
-            <>
+            <div className="card">
               <p>{strings.confirmStop[lang]}</p>
-              <button className="sv-revoke" disabled={busy} onClick={() => run("stop")}>{strings.revoke[lang]}</button>
-              <button disabled={busy} onClick={() => setConfirm(false)}>{strings.cancel[lang]}</button>
-            </>
+              <button className="danger" disabled={busy} onClick={() => run("stop")}>{strings.revoke[lang]}</button>
+              <button className="secondary" disabled={busy} onClick={() => setConfirm(false)}>{strings.cancel[lang]}</button>
+            </div>
           ) : (
-            <button className="sv-revoke" disabled={busy} onClick={() => setConfirm(true)}>{strings.revoke[lang]}</button>
+            <button className="quiet stop" disabled={busy} onClick={() => setConfirm(true)}>{strings.revoke[lang]}</button>
           )}
         </>
       ) : (
         <>
-          <form onSubmit={e => { e.preventDefault(); void run("join"); }}>
+          <form className="card" onSubmit={e => { e.preventDefault(); void run("join"); }}>
             <label htmlFor="family-code">{strings.familyCode[lang]}</label>
             <input id="family-code" autoComplete="off" autoCapitalize="characters" maxLength={20}
               value={code} onChange={e => setCode(e.target.value)} disabled={busy} required />
             <p>{(demo ? strings.demoCode : strings.replace)[lang]}</p>
-            <button disabled={busy || !code.trim()}>{strings.join[lang]}</button>
+            <button className="primary" disabled={busy || !code.trim()}>{strings.join[lang]}</button>
+            <button className="quiet" type="button" disabled={busy} onClick={() => run("refresh")}>{strings.refresh[lang]}</button>
           </form>
-          <button disabled={busy} onClick={() => run("refresh")}>{strings.refresh[lang]}</button>
           {summary && (summary.results.length ? (
             <>
-              <h2>{strings.sharedCompass[lang]}</h2>
-              <TrustDial history={summary.results} lang={lang} />
-              <h2>{strings.focus[lang]}</h2>
-              <p>{(tactic ? tips[tactic] : strings.steady)[lang]}</p>
+              <Progress history={summary.results} lang={lang} />
+              <div className="card tip">
+                <h2>{strings.focus[lang]}</h2>
+                <p>{(tactic ? tips[tactic] : strings.steady)[lang]}</p>
+              </div>
             </>
           ) : <p>{strings.empty[lang]}</p>)}
         </>
       )}
-      <p role="status">{busy ? strings.working[lang] : notice}</p>
-      <Link href={`/?lang=${lang}`}>{strings.home[lang]}</Link>
+      <p className="status" role="status">{busy ? strings.working[lang] : notice}</p>
+      <Link className="secondary" href={`/?lang=${lang}`}>{strings.home[lang]}</Link>
     </main>
   );
 }

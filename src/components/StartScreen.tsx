@@ -1,4 +1,7 @@
+import Link from "next/link";
 import type { Lang } from "@/lib/types";
+import { Icon } from "./icons";
+import { Illustration } from "./Illustration";
 import { strings } from "./strings";
 
 interface Props {
@@ -25,12 +28,12 @@ export function StartScreen({ lang, onLang, onStart }: Props) {
   }
 
   return (
-    <section className="welcome">
-      <header className="welcome-bar">
+    <section className="page start">
+      <header>
         <div className="brand" lang="en">
-          <svg width="36" height="40" viewBox="0 0 36 40" fill="none" aria-hidden="true">
+          <svg width="28" height="31" viewBox="0 0 36 40" fill="none" aria-hidden="true">
             <path d="M18 2 33 8v11q0 11-15 19Q3 30 3 19V8Z" fill="currentColor" />
-            <path d="m10 19 6 6 10-12" stroke="#f3f0e7" strokeWidth="3.5" strokeLinecap="round" />
+            <path d="m10 19 6 6 10-12" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" />
           </svg>
           {strings.brand[lang]}
         </div>
@@ -42,20 +45,22 @@ export function StartScreen({ lang, onLang, onStart }: Props) {
           ))}
         </div>
       </header>
-      <div className="welcome-copy">
-        <h1>{strings.prompt[lang]}</h1>
-        <p>{strings.intro[lang]}</p>
+      <Illustration />
+      <h1>{strings.prompt[lang]}</h1>
+      <p className="lead">{strings.intro[lang]}</p>
+      <button className="primary" onClick={onStart}>{strings.start[lang]}</button>
+      <p className="safety"><Icon name="lock" />{strings.safety[lang]}</p>
+      <ol className="steps">
+        <li><Icon name="phone" />{strings.stepOne[lang]}</li>
+        <li><Icon name="hangup" />{strings.stepTwo[lang]}</li>
+        <li><Icon name="eye" />{strings.stepThree[lang]}</li>
+      </ol>
+      <div className="card">
+        <h2>{strings.forFamily[lang]}</h2>
+        <p>{strings.privateInvite[lang]}</p>
+        <button className="secondary" onClick={invite}><Icon name="share" />{strings.share[lang]}</button>
+        <Link className="quiet" href={`/family?lang=${lang}`}>{strings.child[lang]}</Link>
       </div>
-      <p className="safety">{strings.safety[lang]}</p>
-      <button className="sv-start" onClick={onStart}>{strings.start[lang]} <span aria-hidden="true">→</span></button>
-      <button className="sv-invite" onClick={invite}>
-        <svg width="23" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/>
-          <path d="m8 11 7-5M8 13l7 5"/>
-        </svg>
-        {strings.share[lang]}
-      </button>
-      <p className="invite-note">{strings.privateInvite[lang]}</p>
     </section>
   );
 }
