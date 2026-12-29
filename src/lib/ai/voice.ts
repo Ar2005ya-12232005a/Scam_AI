@@ -9,6 +9,9 @@ const SAMPLE_RATE = 24_000;
 /** One voice per caller, not per kind of caller: a "scam voice" would give the answer away. */
 const VOICES: Record<string, string> = { "arrest-a": "Charon", "arrest-b": "Orus", "card-genuine": "Kore" };
 
+/** The same for everyone, for the same reason. The language is detected from the words. */
+const STYLE = "natural phone call, conversational, Indian accent";
+
 /** Lines are fixed and cached, so this only guards against someone defeating the cache. */
 const limiter = createRateLimiter({ perVisitorMax: 200, dailyMax: 300 });
 const made = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -46,13 +49,10 @@ export async function speakLine(scenarioId: string, lineId: string, line: string
   try {
     const response = await new GoogleGenAI({ apiKey }).models.generateContent({
       model: process.env.GEMINI_TTS_MODEL?.trim() || DEFAULT_MODEL,
-      contents: [{ parts: [{ text: line }] }],
+      contents: [{ role: "user", parts: [{ text: line, speechMetadata: { style: STYLE } }] }],
       config: {
         responseModalities: ["AUDIO"],
-        speechConfig: {
-          languageCode: lang === "hi" ? "hi-IN" : "en-IN",
-          voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES[scenarioId] ?? "Kore" } },
-        },
+        speechConfig: { voiceConfig: { voice: VOICES[scenarioId] ?? "Kore" } },
         abortSignal: AbortSignal.timeout(TIMEOUT_MS),
       },
     });
@@ -64,8 +64,8 @@ export async function speakLine(scenarioId: string, lineId: string, line: string
     made.set(key, wav);
     return wav;
   } catch (error) {
-    // Only the kind of failure: never the key or the request.
-    console.error("Voice failed:", error instanceof Error ? error.name : "unknown");
+    // The reason, never the key.
+    console.error("Voice failed:", String(error instanceof Error ? error.message : error).replaceAll(apiKey, "[key]").slice(0, 400));
     return null;
   }
 }
