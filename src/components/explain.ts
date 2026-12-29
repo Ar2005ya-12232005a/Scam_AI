@@ -32,6 +32,7 @@ export const helperSays = {
   bye: strings.helperBye,
   sorry: strings.helperSorry,
   noSecrets: strings.helperNoSecrets,
+  gaveCode: strings.helperGaveCode,
 } satisfies Record<string, Text>;
 export const says = (id: keyof typeof helperSays): Said => ({ id, text: helperSays[id] });
 
@@ -39,7 +40,8 @@ export const says = (id: keyof typeof helperSays): Said => ({ id, text: helperSa
  * What the helper tells someone after a round: was it real, how they did, and what
  * to do next time. Plain code, so it can never get the answer wrong.
  */
-export function explain(scenario: Scenario, round: RoundResult, secret?: SecretKind): Said[] {
+export function explain(scenario: Scenario, round: RoundResult, secret?: SecretKind | "practice"): Said[] {
+  if (secret === "practice") return [says("gaveCode"), story(scenario), rule("otp")];
   if (secret) return [caught(secret), says("safe"), story(scenario), rule(secret)];
   const kind = outcome(round);
   const tactic = round.missed[0] ?? round.seen[0];

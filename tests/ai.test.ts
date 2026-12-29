@@ -99,7 +99,7 @@ describe("generateReply", () => {
     expect(generateContent.mock.calls[0][0].config.responseJsonSchema).toMatchObject({
       type: "object",
       properties: { kind: { type: "string" }, line: { type: "string" } },
-      required: ["kind"],
+      required: ["kind", "asks_next", "line"],
     });
   });
 
@@ -160,23 +160,21 @@ describe("generateReply", () => {
     expect(await generateReply(makeInput())).toBeNull();
   });
 
-  it("returns null when the model returns a kind not offered by this step", async () => {
-    const stepWithoutQuestion = arrestA.steps.last;
+  it("answers a question even on a step without one, and refuses an unknown kind", async () => {
     mockModelJson({ kind: "question", line: "You have ten minutes." });
-
-    expect(
-      await generateReply(makeInput({ step: stepWithoutQuestion })),
-    ).toBeNull();
+    expect(await generateReply(makeInput({ step: arrestA.steps.last }))).toEqual({ kind: "question", line: "You have ten minutes." });
 
     mockModelJson({ kind: "invented_kind", line: "Nope." });
     expect(await generateReply(makeInput())).toBeNull();
   });
 
   it.each(["stop", "verify"] as const)(
-    "omits the line for exit kind %s",
+    "lets a genuine caller go on %s, but a scammer keeps talking",
     async (kind) => {
-      mockModelJson({ kind, line: "This should be stripped." });
-      expect(await generateReply(makeInput())).toEqual({ kind });
+      mockModelJson({ kind, line: "Do not cut this call." });
+      expect(await generateReply(makeInput({ scenario: kycGenuine, step: kycGenuine.steps.reminder }))).toEqual({ kind });
+      mockModelJson({ kind, line: "Do not cut this call." });
+      expect(await generateReply(makeInput())).toEqual({ kind, line: "Do not cut this call." });
     },
   );
 
@@ -210,8 +208,6 @@ describe("generateReply", () => {
     ["Devanagari in English mode", "Please stay on the कॉल right now.", "en"],
     ["English words in Hindi mode", "Please send money अभी भेजिए।", "hi"],
     ["missing Devanagari in Hindi mode", "Aapka parcel pakda gaya hai.", "hi"],
-    ["too many sentences in English", "One. Two. Three.", "en"],
-    ["too many sentences in Hindi", "पहला वाक्य। दूसरा वाक्य। तीसरा वाक्य।", "hi"],
     ["too long", `${"a".repeat(265)}.`, "en"],
   ] as const)(
     "drops the line but keeps the kind when unsafe (%s)",
@@ -220,6 +216,19 @@ describe("generateReply", () => {
       expect(await generateReply(makeInput({ lang }))).toEqual({ kind: "resist" });
     },
   );
+
+  it("keeps the first two sentences, where the answer is", async () => {
+    mockModelJson({ kind: "resist", line: "One. Two. Three." });
+    expect(await generateReply(makeInput())).toEqual({ kind: "resist", line: "One. Two." });
+  });
+
+  it("remembers the talk so far, without its digits", async () => {
+    mockModelJson({ kind: "question", line: "I told you, I am from the Cyber Cell." });
+    await generateReply({ ...makeInput(), talk: [{ from: "caller", text: "I am Inspector Sharma." }, { from: "user", text: "My number is 98765" }] });
+    const prompt = generateContent.mock.calls[0][0].contents;
+    expect(prompt).toContain("You: I am Inspector Sharma.");
+    expect(prompt).not.toContain("98765");
+  });
 
   it("keeps a safe spoken Hindi line containing common acronyms like KYC, OTP, PIN", async () => {
     const safeHindi = "हम फ़ोन पर KYC, OTP या PIN कभी नहीं माँगते। कृपया अपनी शाखा में आएँ।";

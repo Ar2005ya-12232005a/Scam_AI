@@ -106,6 +106,12 @@
 .wa form .wa-help { background: var(--in); color: var(--text); font-size: 24px; font-weight: 700; }
 .wa-call footer [aria-pressed=true] > span { background: #fff; color: #0b1014; }
 .wa-caption { flex: 0 1 auto; margin-block: auto; min-height: 0; overflow-y: auto; width: calc(100% - 24px); padding: 12px 14px; border-radius: 16px; background: #000a; font-size: 21px; line-height: 1.4; }
+.wa-sms { width: calc(100% - 20px); margin: 8px auto 2px; padding: 10px 14px; border-radius: 16px; background: #fff; color: #111b21; font-size: 18px; box-shadow: 0 3px 14px #0005; animation: wa-drop .35s ease-out; }
+.wa-sms p:first-child { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; color: #56636a; font-size: 14px; }
+.wa .wa-sms svg { width: 16px; height: 16px; }
+.wa-sms b { font-size: 22px; letter-spacing: 1.5px; }
+@keyframes wa-drop { from { transform: translateY(-24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wa-sms { animation: none; } }
 .wa-silent { padding: 6px 16px 0; color: var(--soft); font-size: 16px; }
 
 /* Little height left, as when the keyboard is open. */

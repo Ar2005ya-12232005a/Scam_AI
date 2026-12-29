@@ -7,6 +7,7 @@ import { Icon } from "./icons";
 import { Illustration } from "./Illustration";
 import { useIsSharing } from "./invite";
 import { strings } from "./strings";
+import { ToolList } from "./Tool";
 
 interface Props {
   lang: Lang;
@@ -61,6 +62,7 @@ export function StartScreen({ lang, done, rounds, invite, onLang, onStart, onPri
         <li><Icon name="mic" />{strings.briefingVoice[lang]}</li>
         <li><Icon name="lock" />{strings.safety[lang]}</li>
       </ul>
+      <ToolList lang={lang} />
       {sharing && <Link className="quiet" href={`/family?lang=${lang}`}>{strings.sharingManage[lang]}</Link>}
     </section>
   );

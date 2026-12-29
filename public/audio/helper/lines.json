@@ -3,6 +3,8 @@
   "story-arrest-a.en.mp3": "This was a scam. The police, CBI and judges never arrest anyone over a video call.",
   "story-arrest-b.hi.mp3": "यह ठगी थी। पुलिस, CBI या जज कभी वीडियो कॉल पर जाँच या गिरफ़्तारी नहीं करते। असली एजेंसियाँ आपका नाम साफ़ करने के लिए कभी पैसे नहीं माँगतीं।",
   "story-arrest-b.en.mp3": "This was a scam. Police, CBI and judges never investigate or arrest anyone over a video call. Real agencies never ask for money to clear your name.",
+  "story-card-a.hi.mp3": "यह ठगी थी। बैंक कभी फ़ोन पर ओटीपी नहीं पूछता। वह कोड भुगतान रोकने के लिए नहीं, पैसे निकालने के लिए था।",
+  "story-card-a.en.mp3": "This was a scam. A bank never asks for an OTP on a call. That code was not to stop a payment, it was to take your money.",
   "story-card-genuine.hi.mp3": "यह कॉल असली थी। इसमें कार्ड की जानकारी, ओटीपी या पिन नहीं माँगा गया, कोई घबराहट या जल्दी पैदा नहीं की गई, और खुद कहा गया कि फ़ोन रखकर कार्ड के पीछे छपे नंबर पर जाँच कीजिए। शक हो तो असली कॉल में भी ऐसा करना सही है।",
   "story-card-genuine.en.mp3": "This call was genuine. It asked for no card details, OTP or PIN, created no panic or hurry, and openly told you to hang up and check using the number on the back of your card. Doing that is sensible even when a call is real.",
   "story-kyc-a.hi.mp3": "यह ठगी थी। KYC के लिए खुद बैंक जाएँ या बैंक के आधिकारिक माध्यम से संपर्क करें। किसी संदेश में आया लिंक न खोलें और OTP या PIN किसी को न बताएँ।",
@@ -11,6 +13,10 @@
   "story-kyc-b.en.mp3": "This was a scam. For KYC updates, contact the bank yourself through official channels or visit the branch. Never install apps or open links from messages, and never share an OTP, PIN or card details.",
   "story-kyc-genuine.hi.mp3": "यह असली संदेश था। इसमें न जल्दी थी, न लिंक, न OTP या पैसे की माँग। फिर भी खुद जाँच लेना हमेशा सही है।",
   "story-kyc-genuine.en.mp3": "This message was genuine. No rush, no link, no request for an OTP or money. Checking it yourself is still always right.",
+  "story-relative-a.hi.mp3": "यह ठगी थी। वे अपनों का डर दिखाकर तुरंत पैसे माँगते हैं। फ़ोन काटिए और अपने उस व्यक्ति को उसके पुराने नंबर पर खुद फ़ोन कीजिए।",
+  "story-relative-a.en.mp3": "This was a scam. They use fear for your family to get money at once. Hang up, and call that person yourself on the number you already have.",
+  "story-relative-genuine.hi.mp3": "यह कॉल असली थी। न पैसे माँगे, न कोई जानकारी, न जल्दी मचाई, और खुद जाँचने को कहा। फिर भी पुराने नंबर पर पूछ लेना हमेशा ठीक है।",
+  "story-relative-genuine.en.mp3": "This call was genuine. It asked for no money or details, there was no rush, and he told you how to check. Asking on the number you already have is still always fine.",
   "story-transfer-a.hi.mp3": "यह ठगी थी। पहले कॉल या चैट बंद करें, फिर खुद अपने बैंक ऐप में जाँचें; सिर्फ़ SMS पर भरोसा न करें और सामने वाले के इंतज़ार करते समय पेमेंट ऐप कभी न खोलें। पैसे पाने के लिए UPI PIN कभी नहीं लगता, और गलती से पैसे सच में आए हों तो भेजने वाला अपने बैंक के ज़रिए मामला सुलझाए।",
   "story-transfer-a.en.mp3": "This was a scam. End the call or chat first, then check your own bank app; never trust an SMS alone, and never open a payment app while the other person is waiting. You never need a UPI PIN to receive money, and if money really did arrive by mistake, the sender should resolve it through their own bank.",
   "story-transfer-b.hi.mp3": "यह ठगी थी। पहले कॉल या चैट खत्म करें, फिर अपना बैंक ऐप खुद जाँचें; सिर्फ़ SMS या स्क्रीनशॉट पर भरोसा न करें। सामने वाला इंतज़ार में हो, तब पेमेंट ऐप कभी न खोलें। पैसे पाने के लिए UPI PIN या QR स्कैन की ज़रूरत कभी नहीं होती। अगर सच में गलती से पैसे आए हैं, तो भेजने वाला अपने बैंक के ज़रिए इसे सुलझाए।",
@@ -82,5 +88,7 @@
   "sorry.en.mp3": "I am sorry, I could not answer that. When in doubt, hang up, and call back on a number you trust.",
   "sorry.hi.mp3": "माफ़ कीजिए, मैं इसका जवाब नहीं दे पाई। शक हो तो फ़ोन काट दें और भरोसे के नंबर पर खुद फ़ोन करें।",
   "noSecrets.en.mp3": "Please do not tell me that either. Keep such numbers to yourself, whoever asks.",
-  "noSecrets.hi.mp3": "यह मुझे भी मत बताइए। ऐसे नंबर अपने पास ही रखें, चाहे कोई भी पूछे।"
+  "noSecrets.hi.mp3": "यह मुझे भी मत बताइए। ऐसे नंबर अपने पास ही रखें, चाहे कोई भी पूछे।",
+  "gaveCode.en.mp3": "You gave them the OTP. This one was made up, so nothing is lost. With a real one, they could have taken your money.",
+  "gaveCode.hi.mp3": "आपने उन्हें ओटीपी बता दिया। यह नकली था, इसलिए कोई नुकसान नहीं हुआ। असली होता, तो वे आपके पैसे निकाल सकते थे।"
 }

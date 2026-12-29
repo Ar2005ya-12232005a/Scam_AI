@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { findSecret } from "@/lib/secrets";
+import { findSecret, saysCode } from "@/lib/secrets";
 import type { Lang, PathEntry, Step } from "@/lib/types";
 import { contactName, hidden, type Message, type RoundProps } from "./contact";
 import { Icon } from "./icons";
 import { canListen, listen, notListening } from "./listen";
+import { asksForCode, makeCode, PracticeSms } from "./PracticeSms";
 import { answerTo, follow, type Answer } from "./reply";
 import { Sheet } from "./Sheet";
 import { strings } from "./strings";
@@ -20,6 +21,9 @@ export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
   const [step, setStep] = useState<Step>(scenario.steps[scenario.start]);
   const [path, setPath] = useState<PathEntry[]>([]);
   const [messages, setMessages] = useState<Message[]>(() => [{ from: "caller", text: step.line[lang], stepId: step.id, time: clock(lang) }]);
+  const [stays, setStays] = useState(0);
+  const [code] = useState(makeCode);
+  const [sms, setSms] = useState(false);
   const [typed, setTyped] = useState("");
   const [typing, setTyping] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,10 +74,11 @@ export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
     setDictating(false);
     setSheet(null);
     setTyped("");
-    const secret = findSecret(text, step.tactics.includes("data_request"));
+    const gaveCode = sms && saysCode(text, code);
+    const secret = gaveCode ? "otp" : findSecret(text, step.tactics.includes("data_request"));
     if (secret) {
       live.current.round += 1;
-      onSecret(path, [...messages, { from: "user", text: hidden(secret, lang) }], step, secret);
+      onSecret(path, [...messages, { from: "user", text: gaveCode ? text : hidden(secret, lang) }], step, gaveCode ? "practice" : secret);
       return;
     }
     const round = ++live.current.round;
@@ -83,13 +88,14 @@ export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
     // First the ticks turn blue, then they start typing.
     const started = performance.now();
     window.setTimeout(() => { if (round === live.current.round) setTyping(true); }, 700);
-    const answer = understood ?? await answerTo(scenario, step, lang, path, text);
+    const answer = understood ?? await answerTo(scenario, step, lang, path, text, { stays, messages });
     const spent = performance.now() - started;
     await pause(answer.status === "next" ? Math.max(300, 700 + typingTime(answer.line) - spent) : Math.max(0, 1100 - spent));
     if (round !== live.current.round) return;
     setTyping(false);
     setBusy(false);
-    const nextPath = [...path, { stepId: step.id, reply: answer.reply }];
+    const stayed = answer.status === "next" && answer.stayed;
+    const nextPath = stayed ? path : [...path, { stepId: step.id, reply: answer.reply }];
     if (answer.status === "ended") {
       onEnd(nextPath, sent);
       return;
@@ -97,6 +103,8 @@ export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
     navigator.vibrate?.(40);
     setPath(nextPath);
     setStep(answer.step);
+    setStays(stayed ? stays + 1 : 0);
+    if (asksForCode(answer.step)) setSms(true);
     setMessages([...sent, { from: "caller", text: answer.line, stepId: answer.step.id, time: clock(lang) }]);
   }
 
@@ -145,6 +153,7 @@ export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
         <button className="wa-block" onClick={() => leave("stop")}>{strings.blockChat[lang]}</button>
         <button onClick={() => leave("verify")}>{strings.checkChat[lang]}</button>
       </div>
+      {sms && <PracticeSms scenario={scenario} code={code} lang={lang} />}
       <div className="wa-scroll" ref={thread} tabIndex={0} role="region" aria-label={strings.conversation[lang]}>
         <p className="wa-day">{strings.today[lang]}</p>
         <p className="wa-notice">{strings.chatNotice[lang]}</p>
@@ -191,7 +200,7 @@ export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
           <p>{strings.helpHow[lang]}</p>
           {step.choices.map((choice) => (
             <button key={choice.kind} disabled={busy}
-              onClick={() => void send(choice.text[lang], follow(scenario, step, lang, choice.kind))}>
+              onClick={() => void send(choice.text[lang], follow(scenario, step, lang, choice.kind, stays))}>
               {choice.text[lang]}
             </button>
           ))}

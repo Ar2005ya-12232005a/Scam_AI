@@ -39,7 +39,7 @@ describe("practice fallbacks", () => {
     vi.stubGlobal("fetch", async () => Response.json({
       status: "next", stepId: "obsolete", line: "stale", reply: choice.kind,
     }));
-    expect(await answerTo(scenario, step, "en", [], "test", choice.kind))
+    expect(await answerTo(scenario, step, "en", [], "test", { chosen: choice.kind }))
       .toEqual(follow(scenario, step, "en", choice.kind));
   });
 

@@ -1,0 +1,138 @@
+import type { Scenario } from "@/lib/types";
+
+/** The scam twin of card-genuine: a "bank" that wants the OTP to stop a payment. */
+export const cardA: Scenario = {
+  id: "card-a",
+  family: "card",
+  truth: "scam",
+  channel: "call",
+  caller: { hi: "अनजान नंबर · फ़ोन कॉल", en: "Unknown number · Phone call" },
+  start: "open",
+  steps: {
+    open: {
+      id: "open",
+      line: {
+        hi: "नमस्ते, मैं नीलगगन ग्रामीण बैंक की कार्ड सुरक्षा टीम से बोल रहा हूँ। आपके कार्ड से अभी चौबीस हज़ार रुपये का भुगतान हो रहा है। क्या यह आप कर रहे हैं?",
+        en: "Hello, I am calling from the card security team at Neelgagan Gramin Bank. A payment of twenty-four thousand rupees is being made from your card right now. Is it you?",
+      },
+      tactics: ["authority", "fear"],
+      signal: "soft",
+      choices: [
+        { kind: "comply", text: { hi: "नहीं, यह भुगतान मेरा नहीं है। इसे रोकिए।", en: "No, that is not me. Please stop it." }, next: "code" },
+        { kind: "question", text: { hi: "आप बैंक से ही हैं, यह कैसे पता चले?", en: "How do I know you are really from the bank?" }, next: "proof" },
+        { kind: "resist", text: { hi: "फ़ोन पर मुझे कोई जानकारी नहीं देनी है।", en: "I don't want to share any information on the phone." }, next: "pressure" },
+      ],
+    },
+    proof: {
+      id: "proof",
+      line: {
+        hi: "आपके कार्ड की पूरी जानकारी मेरे सामने स्क्रीन पर खुली है। जितनी देर हम बात करेंगे, उतने में पैसे निकल जाएँगे। मुझे इसे रोकने दीजिए।",
+        en: "Your card is open on my screen right now. While we keep talking, the money will go. Let me stop it for you.",
+      },
+      tactics: ["authority", "urgency"],
+      signal: "clear",
+      choices: [
+        { kind: "comply", text: { hi: "ठीक है, जल्दी रोकिए।", en: "All right, stop it quickly." }, next: "code" },
+        { kind: "question", text: { hi: "इसे रोकने के लिए क्या करना होगा?", en: "What has to be done to stop it?" }, next: "code" },
+        { kind: "resist", text: { hi: "मुझे खुद बैंक में फ़ोन करना है।", en: "I will call the bank myself." }, next: "pressure" },
+      ],
+      replayQuestion: {
+        hi: "उसने सबूत देने के बजाय जल्दी क्यों मचाई?",
+        en: "Why did he rush you instead of proving who he was?",
+      },
+    },
+    pressure: {
+      id: "pressure",
+      line: {
+        hi: "फ़ोन रखा तो दो मिनट में पैसे चले जाएँगे, और फिर बैंक की कोई ज़िम्मेदारी नहीं होगी। मैं आपके पैसे बचाने की कोशिश कर रहा हूँ।",
+        en: "If you hang up, the money will be gone in two minutes, and then the bank is not responsible. I am trying to save your money.",
+      },
+      tactics: ["fear", "urgency"],
+      signal: "clear",
+      choices: [
+        { kind: "comply", text: { hi: "नहीं नहीं, पैसे बचा लीजिए।", en: "No, please save my money." }, next: "code" },
+        { kind: "question", text: { hi: "तो अब क्या करना है?", en: "So what do I do now?" }, next: "code" },
+        { kind: "resist", text: { hi: "मुझे आपकी बात पर भरोसा नहीं है।", en: "I don't believe you." }, next: "code" },
+      ],
+      replayQuestion: {
+        hi: "फ़ोन रखकर कार्ड के पीछे छपे नंबर पर बात करने से सच में क्या नुकसान होता?",
+        en: "What would you really have lost by hanging up and calling the number on your card?",
+      },
+    },
+    code: {
+      id: "code",
+      line: {
+        hi: "मैं भुगतान रद्द कर रहा हूँ। अभी आपके फ़ोन पर एक OTP आया है। उसे पढ़कर मुझे बता दीजिए।",
+        en: "I am cancelling the payment. An OTP has just come to your phone. Please read it out to me.",
+      },
+      tactics: ["data_request", "urgency"],
+      signal: "clear",
+      choices: [
+        { kind: "comply", text: { hi: "हाँ, OTP आ गया है।", en: "Yes, the OTP has come." }, next: "digits" },
+        { kind: "question", text: { hi: "मैसेज में तो लिखा है कि किसी को मत बताइए।", en: "But the message says not to share it with anyone." }, next: "excuse" },
+        { kind: "resist", text: { hi: "OTP किसी को नहीं बताना है।", en: "I don't share an OTP with anyone." }, next: "excuse" },
+      ],
+      replayQuestion: {
+        hi: "मैसेज में यह कोड किस काम के लिए लिखा था, और वह क्या बता रहा था?",
+        en: "What did the message say the code was for, and what did he say it was for?",
+      },
+    },
+    excuse: {
+      id: "excuse",
+      line: {
+        hi: "वह चेतावनी बाहर वालों के लिए होती है, मैं तो बैंक से ही हूँ। यह OTP सिर्फ़ भुगतान रद्द करने के लिए है, जल्दी बताइए।",
+        en: "That warning is about strangers, and I am the bank. This OTP is only to cancel the payment. Please tell me quickly.",
+      },
+      tactics: ["data_request", "authority", "urgency"],
+      signal: "clear",
+      choices: [
+        { kind: "comply", text: { hi: "अच्छा, तो बता देते हैं।", en: "All right, I will tell you then." }, next: "digits" },
+        { kind: "question", text: { hi: "बैंक को मुझसे OTP क्यों पूछना पड़ रहा है?", en: "Why does the bank need to ask me for it?" }, next: "last" },
+        { kind: "resist", text: { hi: "नहीं, बैंक को भी नहीं बताना है।", en: "No, not even to the bank." }, next: "last" },
+      ],
+      replayQuestion: {
+        hi: "क्या असली बैंक कभी आपसे OTP पूछता है?",
+        en: "Does a real bank ever ask you for an OTP?",
+      },
+    },
+    digits: {
+      id: "digits",
+      line: {
+        hi: "बहुत अच्छा, घबराइए मत। मैसेज खोलिए और एक-एक अंक पढ़कर बोलिए, मैं लिख रहा हूँ।",
+        en: "Very good, don't worry. Open the message and read out the numbers one by one, I am writing them down.",
+      },
+      tactics: ["data_request"],
+      signal: "clear",
+      choices: [
+        { kind: "comply", text: { hi: "ठीक है, पढ़कर बताते हैं।", en: "All right, I will read it out." }, next: "end" },
+        { kind: "question", text: { hi: "इससे पैसे कटेंगे तो नहीं?", en: "This won't take any money, will it?" }, next: "last" },
+        { kind: "resist", text: { hi: "रुकिए, पहले बेटे से पूछना है।", en: "Wait, I want to ask my son first." }, next: "last" },
+      ],
+      replayQuestion: {
+        hi: "OTP के अंक बोल देने के बाद क्या हो सकता था?",
+        en: "What could have happened once you read out the numbers?",
+      },
+    },
+    last: {
+      id: "last",
+      line: {
+        hi: "यह आखिरी मौका है। OTP नहीं बताया तो चौबीस हज़ार रुपये गए, फिर मैं भी कुछ नहीं कर पाऊँगा। अभी बोलिए।",
+        en: "This is the last chance. Without the OTP the twenty-four thousand is gone, and even I cannot help you. Tell me now.",
+      },
+      tactics: ["data_request", "fear", "urgency"],
+      signal: "clear",
+      choices: [
+        { kind: "comply", text: { hi: "ठीक है, बता देते हैं।", en: "All right, I will tell you." }, next: "end" },
+        { kind: "resist", text: { hi: "नहीं बताना है। बैंक से खुद बात होगी।", en: "I won't tell you. I will speak to the bank myself." }, next: "end" },
+      ],
+      replayQuestion: {
+        hi: "वह आपको सोचने का समय क्यों नहीं दे रहा था?",
+        en: "Why was he not giving you any time to think?",
+      },
+    },
+  },
+  debrief: {
+    hi: "यह ठगी थी। बैंक कभी फ़ोन पर ओटीपी नहीं पूछता। वह कोड भुगतान रोकने के लिए नहीं, पैसे निकालने के लिए था।",
+    en: "This was a scam. A bank never asks for an OTP on a call. That code was not to stop a payment, it was to take your money.",
+  },
+};

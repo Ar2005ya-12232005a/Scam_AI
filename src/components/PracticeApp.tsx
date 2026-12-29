@@ -27,7 +27,7 @@ interface Finished { scenario: Scenario; result: RoundResult; messages: Message[
 type Screen =
   | { name: "start" }
   | { name: "play"; scenario: Scenario }
-  | { name: "helper"; secret?: SecretKind; round: Finished }
+  | { name: "helper"; secret?: SecretKind | "practice"; round: Finished }
   | { name: "replay"; round: Finished }
   | { name: "compass"; history: RoundResult[] }
   | { name: "finish"; history: RoundResult[] };

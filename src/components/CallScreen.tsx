@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { fillers, pause } from "@/lib/audio";
-import { findSecret } from "@/lib/secrets";
+import { findSecret, saysCode } from "@/lib/secrets";
 import type { PathEntry, ReplyKind, Step } from "@/lib/types";
 import { contactName, hidden, type Message, type RoundProps } from "./contact";
 import { Icon } from "./icons";
 import { canListen, listen } from "./listen";
 import { answerTo } from "./reply";
 import { helperUrl, says } from "./explain";
+import { asksForCode, makeCode, PracticeSms } from "./PracticeSms";
 import { askForMicrophone } from "./recorder";
 import { startRinging } from "./ringtone";
 import { Sheet } from "./Sheet";
@@ -33,12 +34,14 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
   const [captions, setCaptions] = useState(false);
   const [byHand, setByHand] = useState(false);
   const [typed, setTyped] = useState("");
-  const [notice, setNotice] = useState<"micBlocked" | "noVoice" | "typeInstead" | null>(null);
+  const [notice, setNotice] = useState<"micBlocked" | "noVoice" | "typeInstead" | "pressHangUp" | null>(null);
+  const [code] = useState(makeCode);
+  const [smsShown, setSmsShown] = useState(false);
   const [helping, setHelping] = useState(false);
   const talk = useRef<HTMLParagraphElement>(null);
   /** The call runs across timers and callbacks, so its story lives here and not in state. */
   const call = useRef({
-    path: [] as PathEntry[], messages: [] as Message[], step, sound: null as Sound | null, turn: 0, silences: 0, byHand: false,
+    path: [] as PathEntry[], messages: [] as Message[], step, sound: null as Sound | null, sms: false, stays: 0, turn: 0, silences: 0, byHand: false,
     stopListening: () => {}, speaker: null as Speaker | null,
   });
   const answered = phase !== "ringing";
@@ -125,9 +128,12 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     if (phase === "listening") hear();
   }
 
+  /** The last thing the caller said. */
+  const spoken = (now: typeof call.current): Message => ({ from: "caller", text: now.sound?.text ?? now.step.line[lang], stepId: now.step.id });
+
   function transcript(text: string): Message[] {
     const now = call.current;
-    return [...now.messages, { from: "caller", text: now.sound?.text ?? now.step.line[lang], stepId: now.step.id }, { from: "user", text }];
+    return [...now.messages, spoken(now), { from: "user", text }];
   }
 
   async function reply(text: string, chosen?: ReplyKind) {
@@ -136,11 +142,12 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     now.silences = 0;
     setTyped("");
     setHelping(false);
-    const secret = findSecret(text, now.step.tactics.includes("data_request"));
+    const gaveCode = now.sms && saysCode(text, code);
+    const secret = gaveCode ? "otp" : findSecret(text, now.step.tactics.includes("data_request"));
     if (secret) {
       now.turn += 1;
       now.speaker?.stop();
-      onSecret(now.path, transcript(hidden(secret, lang)), now.step, secret);
+      onSecret(now.path, transcript(gaveCode ? text : hidden(secret, lang)), now.step, gaveCode ? "practice" : secret);
       return;
     }
     if (!chosen && now.sound && AGAIN.test(text)) return void speak(now.sound);
@@ -159,11 +166,12 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
       if (now.speaker?.isLive()) pausing = now.speaker.filler("_pause", pause[lang]).then((sound) => (waiting ? now.speaker?.play(sound) : undefined));
     };
     let pauseTimer = window.setTimeout(holdOn, PAUSE_AFTER_MS);
-    const answer = await answerTo(scenario, now.step, lang, now.path, text, chosen);
+    const answer = await answerTo(scenario, now.step, lang, now.path, text, { chosen, stays: now.stays, messages: [...now.messages, spoken(now)] });
     wordsReady = true;
     if (turn !== now.turn) { waiting = false; return window.clearTimeout(pauseTimer); }
     now.messages = transcript(text);
-    now.path = [...now.path, { stepId: now.step.id, reply: answer.reply }];
+    now.stays = answer.status === "next" && answer.stayed ? now.stays + 1 : 0;
+    if (!now.stays) now.path = [...now.path, { stepId: now.step.id, reply: answer.reply }];
     if (answer.status === "ended") {
       waiting = false;
       window.clearTimeout(pauseTimer);
@@ -175,6 +183,12 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     now.step = answer.step;
     now.sound = null;
     setStep(answer.step);
+    if (answer.reply === "stop" || answer.reply === "verify") setNotice("pressHangUp");
+    if (!now.sms && asksForCode(answer.step)) {
+      now.sms = true;
+      setSmsShown(true);
+      navigator.vibrate?.([60, 60, 60]);
+    }
     const finding = ++now.turn;
     const sound = await now.speaker?.find(answer.step, answer.line, answer.pass);
     waiting = false;
@@ -236,6 +250,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
         <h1>{contactName(scenario, lang)}</h1>
         <p>{!answered ? <>{kind} · {strings.practice[lang]}</> : phase === "over" ? strings.callEnded[lang] : <>{strings.practice[lang]} · <time>{time}</time></>}</p>
       </header>
+      {smsShown && phase !== "over" && <PracticeSms scenario={scenario} code={code} lang={lang} />}
       <span className="wa-face"><Icon name="person" /></span>
       {!answered ? (
         <>
