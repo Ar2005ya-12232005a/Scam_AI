@@ -17,9 +17,8 @@ type Screen =
   | { name: "replay"; scenario: Scenario; result: RoundResult; messages: Message[] }
   | { name: "compass"; history: RoundResult[] };
 
-/** PLACEHOLDER screens (owner: Garima). The flow works; the design is up to you. */
-export function PracticeApp() {
-  const [lang, setLang] = useState<Lang>("hi");
+export function PracticeApp({ initialLang = "hi" }: { initialLang?: Lang }) {
+  const [lang, setLang] = useState<Lang>(initialLang);
   const [screen, setScreen] = useState<Screen>({ name: "start" });
 
   function startRound() {
@@ -35,7 +34,7 @@ export function PracticeApp() {
   }
 
   return (
-    <main lang={lang} className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-4">
+    <main lang={lang} className={screen.name === "play" ? "practice-play" : "mx-auto flex min-h-dvh max-w-lg flex-col gap-4 p-4"}>
       {screen.name === "start" && <StartScreen lang={lang} onLang={setLang} onStart={startRound} />}
       {screen.name === "play" && (
         <ChatScreen
