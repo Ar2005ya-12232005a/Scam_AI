@@ -143,7 +143,7 @@ export function SetupScreen({ lang, onLang, onTry }: Props) {
         <Choose<Lang> title={strings.theirLanguage[lang]} value={theirs} onChange={setRecipient}
           options={[{ id: "en", label: "English" }, { id: "hi", label: "हिंदी" }]} />
         <Choose title={strings.setupChannel[lang]} value={plan.channel} onChange={(channel) => setPlan({ ...plan, channel })}
-          options={(["both", "call", "chat"] as const).map((id) => ({ id, label: strings[id === "call" ? "calls" : id === "chat" ? "chats" : "both"][lang] }))} />
+          options={(["call", "both", "chat"] as const).map((id) => ({ id, label: strings[id === "call" ? "calls" : id === "chat" ? "chats" : "both"][lang] }))} />
         <Choose title={strings.setupKind[lang]} value={plan.kind} onChange={(kind) => setPlan({ ...plan, kind })}
           options={(["mix", "scam", "genuine"] as const).map((id) => ({ id, label: strings[id === "mix" ? "kindMix" : id === "scam" ? "kindScam" : "kindGenuine"][lang] }))} />
         {plan.kind !== "mix" && <p className="hint">{strings.kindAdvice[lang]}</p>}

@@ -92,6 +92,31 @@ body {
 .words .wait { color: var(--soft); }
 .helper .actions { position: sticky; bottom: 0; display: grid; gap: 12px; padding: 10px 0; background: linear-gradient(#fdf7ec00, #fdf7ec 14px); }
 .page .actions .hearing { border-color: var(--red); color: var(--red); }
+/* The parent's screens: one thing to look at, one thing to press. */
+.simple { min-height: calc(100dvh - 32px); }
+.simple > .primary, .simple .actions .primary { min-height: 84px; border-radius: 42px; font-size: 28px; }
+.simple > .lead { font-size: 23px; }
+.simple > .art { margin-top: auto; }
+.simple h1 { font-size: 36px; }
+.corner { display: flex; justify-content: space-between; }
+.consent { color: var(--soft); font-size: 17px; text-align: center; }
+.consent button { min-height: 44px; padding: 0 4px; color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.foot { display: flex; justify-content: center; gap: 26px; margin-top: auto; }
+.foot a { display: grid; place-items: center; min-height: 48px; color: var(--soft); font-size: 17px; text-decoration: underline; text-underline-offset: 4px; }
+.ready { justify-content: center; text-align: center; gap: 28px; }
+.page .bell { display: grid; place-items: center; width: 150px; height: 150px; margin: 0 auto; border-radius: 50%; color: #fff; background: #12813f; }
+.page .bell svg { width: 76px; height: 76px; }
+.tiny { color: var(--soft); font-size: 15px; }
+.simple .hero { font-size: 24px; }
+.page.simple .hero svg { width: 96px; height: 96px; padding: 20px; }
+.simple .hero.big { margin-block: auto; padding: 48px 18px; font-size: 28px; font-weight: 600; }
+.simple .words { flex: 1; align-content: center; grid-template-columns: 1fr; justify-items: center; text-align: center; }
+.simple .words > div { font-size: 26px; line-height: 1.4; }
+.page.simple .words .again { order: 2; width: 60px; height: 60px; }
+@media (prefers-reduced-motion: no-preference) {
+  .bell { animation: bell 1.4s infinite; }
+  @keyframes bell { from { box-shadow: 0 0 0 0 #12813f66; } 70%, to { box-shadow: 0 0 0 34px #12813f00; } }
+}
 .rules { display: grid; gap: 10px; padding-left: 24px; list-style: decimal; }
 .rules ::marker { color: var(--green); font-weight: 800; }
 .hero.learn { background: #fde9c0; }

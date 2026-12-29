@@ -8,6 +8,10 @@ const REFUSING = /\b(?:no|nope|not|never|won'?t|don'?t|can'?t|refuse|fraud|scam|
 const ASKING = /\?|\b(?:who|what|why|how|when|where|which|really|proof|kaun|kya|kyun|kyon|kaise)\b|कौन|क्या|क्यों|कैसे|कब|कहाँ|कहां|किस|सबूत/;
 const AGREEING = /\b(?:yes|yeah|ok|okay|sure|fine|alright|all right|go ahead|tell me|done|sent|sending|ready|please|sorry|haan|han|ji|theek|thik|achha|accha)\b|हाँ|हां|जी|ठीक|अच्छा|बताइए|बताइये|बताओ|भेज|कर द|कर रह|तैयार/;
 
+const WILL_CHECK = /\b(?:check|verify|confirm)\b.{0,25}\b(?:myself|first|with)\b|\bmyself\b|\b(?:ask|call|talk to|speak to|tell) (?:to )?(?:my (?:son|daughter|husband|wife|family|bank)|the (?:bank|police)|him|her|rahul)\b|\bgo to (?:the|my) (?:bank|branch)\b|खुद.{0,25}(?:फ़ोन|फोन|जाँच|जांच|पूछ|देख|जाकर)|(?:बेटे|बेटी|परिवार|घर|पति|पत्नी|राहुल).{0,12}(?:से|में|को).{0,20}(?:पूछ|बात|फ़ोन|फोन)|(?:शाखा|बैंक|दफ़्तर) (?:में )?जा/i;
+/** They said they would check it for themselves, or ask someone. */
+export const saysWillCheck = (text: string) => WILL_CHECK.test(text.replace(/’/g, "'").normalize("NFC"));
+
 const wordsOf = (text: string) => new Set(text.toLowerCase().split(/[\s,.!?।'"’]+/).filter(Boolean));
 
 function alike(a: string, b: string): number {

@@ -224,7 +224,10 @@ export function createSpeaker(scenarioId: string, lang: Lang, player = new Audio
     async play({ text, url }) {
       stop();
       const mine = turn;
-      const ok = (url !== null && await playFile(url)) || (mine === turn && await speakOnPhone(text));
+      // Our own recordings come through `file`, which brings them to the one loudness.
+      const sound = url?.startsWith("/") ? await Promise.race([file(url), wait(NEXT_WAIT_MS)]) ?? url : url;
+      if (mine !== turn) return "stopped";
+      const ok = (sound !== null && await playFile(sound)) || (mine === turn && await speakOnPhone(text));
       if (mine !== turn) return "stopped";
       return ok ? "spoken" : "silent";
     },

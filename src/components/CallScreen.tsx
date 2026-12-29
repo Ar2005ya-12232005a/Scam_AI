@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { fillers, pause } from "@/lib/audio";
+import { saysWillCheck } from "@/lib/ai/guess";
 import { saidGoodbye } from "@/lib/engine";
 import { findSecret, saysCode } from "@/lib/secrets";
 import type { PathEntry, ReplyKind, Step } from "@/lib/types";
@@ -7,7 +8,6 @@ import { contactName, hidden, type Message, type RoundProps } from "./contact";
 import { Icon } from "./icons";
 import { canListen, listen } from "./listen";
 import { answerTo } from "./reply";
-import { helperUrl, says } from "./explain";
 import { asksForCode, makeCode, PracticeSms } from "./PracticeSms";
 import { askForMicrophone, releaseMicrophone } from "./recorder";
 import { startRinging } from "./ringtone";
@@ -231,13 +231,9 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
       onEnd([...now.path, { stepId: now.step.id, reply: "comply" }], [...now.messages, spoken(now)]);
       return;
     }
-    const question = says("choose");
-    void now.speaker?.play({ text: question.text[lang], url: helperUrl(question.id, lang) });
-  }
-
-  function afterCall(kind: "stop" | "verify") {
-    const now = call.current;
-    onEnd([...now.path, { stepId: now.step.id, reply: kind }], transcript(strings[kind === "stop" ? "stop" : "verify"][lang]));
+    // Nothing to choose: hanging up is the answer. If they said they would check it themselves, that counts.
+    const checking = now.messages.some((m) => m.from === "user" && saysWillCheck(m.text));
+    onEnd([...now.path, { stepId: now.step.id, reply: checking ? "verify" : "stop" }], transcript(strings.hungUp[lang]));
   }
 
   function submit(event: FormEvent) {
@@ -256,11 +252,11 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
         <h1>{contactName(scenario, lang)}</h1>
         <p>{!answered ? <>{kind} · {strings.practice[lang]}</> : phase === "over" ? strings.callEnded[lang] : <>{strings.practice[lang]} · <time>{time}</time></>}</p>
       </header>
+      {answered && phase !== "over" && <button className="wa-corner" onClick={() => setHelping(true)} aria-label={strings.getHelp[lang]}>?</button>}
       {smsShown && phase !== "over" && <PracticeSms scenario={scenario} code={code} lang={lang} />}
       <span className="wa-face"><Icon name="person" /></span>
       {!answered ? (
         <>
-          <p className="wa-privacy">{strings.privacy[lang]}</p>
           <div className="wa-ring">
             <button onClick={() => { releaseMicrophone(); onCancel(); }}><span className="wa-no"><Icon name="hangup" /></span>{strings.decline[lang]}</button>
             <button onClick={answer}>
@@ -275,7 +271,6 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
           {notice && phase !== "over" && <p className="wa-silent" role="status">{strings[notice][lang]}</p>}
           {byHand && phase !== "over" && (
             <form onSubmit={submit}>
-              <button type="button" className="wa-help" disabled={phase === "thinking"} onClick={() => setHelping(true)} aria-label={strings.needHelp[lang]}>?</button>
               <div className="wa-field">
                 <input value={typed} maxLength={300} autoComplete="off" enterKeyHint="send" onChange={(e) => setTyped(e.target.value)}
                   placeholder={strings.typeReply[lang]} aria-label={strings.typeReply[lang]} />
@@ -284,24 +279,18 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
             </form>
           )}
           <footer>
-            <button aria-pressed={captions} disabled={phase === "over"} onClick={() => setCaptions(!captions)}><span><Icon name="captions" /></span>{strings.captions[lang]}</button>
-            <button aria-pressed={byHand} disabled={phase === "over"} onClick={toggleKeyboard}><span><Icon name="keypad" /></span>{strings.keyboard[lang]}</button>
             <button disabled={phase === "over"} onClick={hangUp}><span className="wa-no"><Icon name="hangup" /></span>{strings.hangUp[lang]}</button>
           </footer>
         </>
       )}
       {helping && (
-        <Sheet title={strings.needHelp[lang]} onClose={() => setHelping(false)}>
+        <Sheet title={strings.getHelp[lang]} onClose={() => setHelping(false)}>
+          <button onClick={() => { setCaptions(!captions); setHelping(false); }}><Icon name="captions" />{strings[captions ? "captionsOff" : "captions"][lang]}</button>
+          <button onClick={() => { toggleKeyboard(); setHelping(false); }}><Icon name={byHand ? "mic" : "keypad"} />{strings[byHand ? "speakInstead" : "keyboard"][lang]}</button>
           <p>{strings.helpHow[lang]}</p>
           {step.choices.map((choice) => (
-            <button key={choice.kind} onClick={() => void reply(choice.text[lang], choice.kind)}>{choice.text[lang]}</button>
+            <button key={choice.kind} disabled={phase === "thinking"} onClick={() => void reply(choice.text[lang], choice.kind)}>{choice.text[lang]}</button>
           ))}
-        </Sheet>
-      )}
-      {phase === "over" && !helping && (
-        <Sheet title={strings.afterCall[lang]} onClose={() => {}}>
-          <button className="wa-big" onClick={() => afterCall("verify")}>{strings.verify[lang]}</button>
-          <button className="wa-big" onClick={() => afterCall("stop")}>{strings.stop[lang]}</button>
         </Sheet>
       )}
     </section>
