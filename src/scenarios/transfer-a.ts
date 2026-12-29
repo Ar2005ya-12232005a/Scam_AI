@@ -163,7 +163,7 @@ export const transferA: Scenario = {
         },
     },
     debrief: {
-        hi: "पहले कॉल या चैट बंद करें, फिर खुद अपने बैंक ऐप में जाँचें; सिर्फ़ SMS पर भरोसा न करें और सामने वाले के इंतज़ार करते समय पेमेंट ऐप कभी न खोलें। पैसे पाने के लिए UPI PIN कभी नहीं लगता, और गलती से पैसे सच में आए हों तो भेजने वाला अपने बैंक के ज़रिए मामला सुलझाए।",
-        en: "End the call or chat first, then check your own bank app; never trust an SMS alone, and never open a payment app while the other person is waiting. You never need a UPI PIN to receive money, and if money really did arrive by mistake, the sender should resolve it through their own bank.",
+        hi: "यह ठगी थी। पहले कॉल या चैट बंद करें, फिर खुद अपने बैंक ऐप में जाँचें; सिर्फ़ SMS पर भरोसा न करें और सामने वाले के इंतज़ार करते समय पेमेंट ऐप कभी न खोलें। पैसे पाने के लिए UPI PIN कभी नहीं लगता, और गलती से पैसे सच में आए हों तो भेजने वाला अपने बैंक के ज़रिए मामला सुलझाए।",
+        en: "This was a scam. End the call or chat first, then check your own bank app; never trust an SMS alone, and never open a payment app while the other person is waiting. You never need a UPI PIN to receive money, and if money really did arrive by mistake, the sender should resolve it through their own bank.",
     },
 };

@@ -164,7 +164,7 @@ export const arrestB: Scenario = {
     },
   },
   debrief: {
-    hi: "पुलिस, CBI या जज कभी वीडियो कॉल पर जाँच या गिरफ़्तारी नहीं करते। असली एजेंसियाँ आपका नाम साफ़ करने के लिए कभी पैसे नहीं माँगतीं।",
-    en: "Police, CBI and judges never investigate or arrest anyone over a video call. Real agencies never ask for money to clear your name.",
+    hi: "यह ठगी थी। पुलिस, CBI या जज कभी वीडियो कॉल पर जाँच या गिरफ़्तारी नहीं करते। असली एजेंसियाँ आपका नाम साफ़ करने के लिए कभी पैसे नहीं माँगतीं।",
+    en: "This was a scam. Police, CBI and judges never investigate or arrest anyone over a video call. Real agencies never ask for money to clear your name.",
   },
 };

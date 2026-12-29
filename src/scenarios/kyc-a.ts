@@ -163,7 +163,7 @@ export const kycA: Scenario = {
         },
     },
     debrief: {
-        hi: "KYC के लिए खुद बैंक जाएँ या बैंक के आधिकारिक माध्यम से संपर्क करें। किसी संदेश में आया लिंक न खोलें और OTP या PIN किसी को न बताएँ।",
-        en: "For KYC updates, visit the bank or contact it yourself through official channels. Never click a link sent in a message, and never share an OTP or PIN with anyone.",
+        hi: "यह ठगी थी। KYC के लिए खुद बैंक जाएँ या बैंक के आधिकारिक माध्यम से संपर्क करें। किसी संदेश में आया लिंक न खोलें और OTP या PIN किसी को न बताएँ।",
+        en: "This was a scam. For KYC updates, visit the bank or contact it yourself through official channels. Never click a link sent in a message, and never share an OTP or PIN with anyone.",
     },
 };
