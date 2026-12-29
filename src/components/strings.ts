@@ -1,4 +1,4 @@
-import type { Text } from "@/lib/types";
+import type { Tactic, Text } from "@/lib/types";
 
 /** Every fixed word on screen, in both languages. */
 export const strings = {
@@ -27,7 +27,22 @@ export const strings = {
   send: { hi: "भेजें", en: "Send" },
   needsTap: { hi: "समझ नहीं आया। कृपया दिए गए विकल्पों में से एक जवाब चुनें।", en: "I didn't understand. Please tap one of the suggested replies." },
   failed: { hi: "कनेक्शन नहीं हुआ। फिर से कोशिश करें।", en: "Could not connect. Please try again." },
-  stopHere: { hi: "यहाँ रुकना था", en: "The place to stop" },
+  replay: { en: "Conversation replay", hi: "बातचीत फिर से देखें" },
+  scam: { en: "This was a scam", hi: "यह ठगी थी" },
+  genuine: { en: "This was genuine", hi: "यह संदेश असली था" },
+  early: { en: "Good call. You stopped in time.", hi: "बहुत अच्छा! आप सही समय पर रुक गए।" },
+  avoided: { en: "What they might have said next", hi: "वे आगे क्या कह सकते थे" },
+  hypothetical: { en: "You left before these lines. They’re examples only.", hi: "आप इससे पहले ही रुक गए थे। ये सिर्फ़ उदाहरण हैं।" },
+  reflect: { en: "What made this request worth checking?", hi: "इस बात की जाँच करना क्यों ज़रूरी था?" },
+  reveal: { en: "Show explanation", hi: "वजह जानें" },
+  ignored: { en: "Pausing was sensible. Next time, check the reminder yourself before dismissing it.", hi: "रुकना समझदारी थी। अगली बार संदेश को अनदेखा करने से पहले खुद जाँच लें।" },
+  compass: { en: "Your trust compass", hi: "भरोसे का पैमाना" },
+  recent: { en: "Recent rounds", hi: "हाल के अभ्यास" },
+  current: { en: "This round", hi: "इस बार" },
+  focus: { en: "What to practise next", hi: "अगली बार ध्यान दें" },
+  steady: { en: "Keep checking unexpected requests through a source you already trust.", hi: "अचानक आई माँग की जाँच किसी भरोसेमंद ज़रिए से करें।" },
+  family: { en: "Family view", hi: "परिवार के लिए" },
+  stopHere: { hi: "यहाँ रुकना था", en: "Stop here" },
   wellDone: { hi: "आपने सही समय पर फ़ैसला लिया।", en: "You decided at the right time." },
   showResult: { hi: "मेरा नतीजा देखें", en: "See my result" },
   blind: { hi: "आँख मूँदकर भरोसा", en: "Blind trust" },
@@ -36,3 +51,14 @@ export const strings = {
   again: { hi: "अगला अभ्यास", en: "Next round" },
   help: { hi: "सच में ठगी हुई हो तो 1930 पर कॉल करें या cybercrime.gov.in पर शिकायत करें।", en: "If it happens for real, call 1930 or report at cybercrime.gov.in." },
 } satisfies Record<string, Text>;
+
+export const tips = {
+  authority: { en: "They claimed an official title. Check their identity independently.", hi: "उन्होंने खुद को अधिकारी बताया। उनकी पहचान की जाँच खुद करें।" },
+  fear: { en: "They tried to frighten you. Pause and talk to someone you trust.", hi: "उन्होंने डराने की कोशिश की। रुकें और किसी भरोसेमंद व्यक्ति से बात करें।" },
+  urgency: { en: "They rushed you. Take time to check the request.", hi: "उन्होंने जल्दबाज़ी कराई। समय लेकर जाँच करें।" },
+  secrecy: { en: "They asked you to keep a secret. Talk to someone you trust.", hi: "उन्होंने बात छिपाने को कहा। किसी भरोसेमंद व्यक्ति से बात करें।" },
+  guilt: { en: "They made you feel responsible. Check the story before acting.", hi: "उन्होंने आपको दोषी महसूस कराया। पहले बात की सच्चाई जाँचें।" },
+  money_request: { en: "They asked for money. Check the request independently before paying.", hi: "उन्होंने पैसे माँगे। भुगतान से पहले खुद जाँच करें।" },
+  data_request: { en: "They asked for personal details. Keep passwords and one-time codes private.", hi: "उन्होंने निजी जानकारी माँगी। पासवर्ड और ओटीपी किसी को न बताएँ।" },
+  link_or_app: { en: "They sent a link or asked you to install an app. Open the official app yourself.", hi: "उन्होंने लिंक भेजा या ऐप डाउनलोड करने को कहा। आधिकारिक ऐप खुद खोलें।" },
+} satisfies Record<Tactic, Text>;
