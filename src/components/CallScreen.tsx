@@ -18,7 +18,9 @@ const AGAIN = /\b(?:repeat|say (?:that|it) again|come again|pardon|can'?t hear|d
 /** After this many silences in a row, offer the keyboard. */
 const MAX_SILENCES = 2;
 /** A longer wait than this gets a "one second" from the caller. */
-const PAUSE_AFTER_MS = 1800;
+const PAUSE_AFTER_MS = 2500;
+/** Once their words are known, the voice is nearly ready, so wait this much more first. */
+const VOICE_GRACE_MS = 1500;
 const readingTime = (line: string) => 1500 + line.length * 55;
 
 export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundProps & { onCancel: () => void }) {
@@ -146,10 +148,18 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     setPhase("thinking");
     let pausing: Promise<unknown> | undefined;
     let waiting = true;
-    const pauseTimer = window.setTimeout(() => {
+    let wordsReady = false;
+    const holdOn = () => {
+      if (wordsReady) {
+        wordsReady = false;
+        pauseTimer = window.setTimeout(holdOn, VOICE_GRACE_MS);
+        return;
+      }
       if (now.speaker?.isLive()) pausing = now.speaker.filler("_pause", pause[lang]).then((sound) => (waiting ? now.speaker?.play(sound) : undefined));
-    }, PAUSE_AFTER_MS);
+    };
+    let pauseTimer = window.setTimeout(holdOn, PAUSE_AFTER_MS);
     const answer = await answerTo(scenario, now.step, lang, now.path, text, chosen);
+    wordsReady = true;
     if (turn !== now.turn) { waiting = false; return window.clearTimeout(pauseTimer); }
     now.messages = transcript(text);
     now.path = [...now.path, { stepId: now.step.id, reply: answer.reply }];

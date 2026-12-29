@@ -2,7 +2,8 @@ import type { Lang } from "@/lib/types";
 
 const RATE = 16000;
 const NO_SPEECH_S = 8;
-const PAUSE_S = 1.3;
+/** Shorter feels quicker, but would cut off people who stop to think. */
+const PAUSE_S = 0.9;
 const LONGEST_S = 20;
 /** Kept from before the first sound, so the first word is whole. */
 const LEAD_S = 0.4;
