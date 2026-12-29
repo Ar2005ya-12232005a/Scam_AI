@@ -24,7 +24,8 @@ export function CompassScreen({ history, lang, onNext }: Props) {
       <figure className="sv-dial">
         <svg viewBox="0 0 300 154" aria-hidden="true">
           <path d="M20 144 A130 130 0 0 1 280 144" fill="none" stroke="#c6bca8" strokeWidth="17" />
-          <path d="M85 31.42 A130 130 0 0 1 215 31.42" fill="none" stroke="#286458" strokeWidth="17" />
+          {/* 15° each way: narrower than the smallest tilt (1 mistake in 5 rounds, 18°), so needle and label agree. */}
+          <path d="M116.35 18.43 A130 130 0 0 1 183.65 18.43" fill="none" stroke="#286458" strokeWidth="17" />
           {Array.from({ length: 13 }, (_, i) => (
             <path key={i} d="M150 30v8" stroke="currentColor" strokeWidth="2" transform={`rotate(${i * 15 - 90} 150 144)`} />
           ))}
