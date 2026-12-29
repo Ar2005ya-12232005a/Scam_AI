@@ -6,7 +6,7 @@ import { explain, helperUrl, says, type Said } from "./explain";
 import { Icon } from "./icons";
 import { canListen, listen, notListening } from "./listen";
 import { outcome } from "./outcome";
-import { isMicrophoneReady } from "./recorder";
+import { askForMicrophone, isMicrophoneReady, releaseMicrophone } from "./recorder";
 import { createSpeaker, helperPlayer, type Speaker } from "./speaker";
 import { strings } from "./strings";
 
@@ -24,7 +24,11 @@ interface Props {
 
 const DONE_ASKING = /^(?:no|nope|nothing|no thanks?|no thank you|that'?s all|नहीं|नही|कुछ नहीं|जी नहीं|बस|नहीं धन्यवाद)[\s.!,।]*$/i;
 
-/** After each round: a kind voice says what happened, then answers questions. All of it is on the screen too. */
+/** One part of the talk about this very conversation, and the voice for it. */
+interface Part { text: string; pass?: string; sound?: Promise<string | null> }
+const REVIEW_WAIT_MS = 11000;
+
+/** After each round: a kind voice talks through the conversation they just had, then answers questions. All of it is on the screen too. */
 export function HelperScreen({ scenario, result, messages, secret, lang, done, rounds, onNext, onReplay }: Props) {
   const [phase, setPhase] = useState<"speaking" | "listening" | "thinking" | "idle">("speaking");
   const [saying, setSaying] = useState(-1);
@@ -33,7 +37,46 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
   const [note, setNote] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const live = useRef({ turn: 0, speaker: null as Speaker | null, stopListening: notListening, talk: [] as typeof talk });
-  const parts = explain(scenario, result, secret);
+  /** Written from the conversation itself. "waiting" until it comes, null when our own words have to do. */
+  const [review, setReview] = useState<Part[] | null | "waiting">("waiting");
+  const own = explain(scenario, result, secret);
+  const kind = secret ? (secret === "practice" ? "gave" : "leaked") : outcome(result);
+  const heardMessages = messages.slice(-80).map(({ from, text, stepId }) => ({ from, text: text.slice(0, 500), stepId }));
+
+  async function getReview(): Promise<Part[] | null> {
+    try {
+      const response = await fetch("/api/review", {
+        method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(REVIEW_WAIT_MS),
+        body: JSON.stringify({ scenarioId: scenario.id, lang, outcome: kind, messages: heardMessages }),
+      });
+      return response.ok ? (await response.json()).parts ?? null : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Says the talk part by part, fetching each voice while the one before it plays. True once all of it was heard. */
+  async function sayReview(list: Part[]) {
+    const now = live.current;
+    const turn = ++now.turn;
+    now.stopListening();
+    const voiceOf = (part?: Part) => part?.pass ? (part.sound ??= now.speaker?.voice(part.text, part.pass) ?? Promise.resolve(null)) : null;
+    let all = true;
+    for (const [i, part] of list.entries()) {
+      const url = await voiceOf(part) ?? null;
+      if (turn !== now.turn) return false;
+      setPhase("speaking");
+      setSaying(i);
+      void voiceOf(list[i + 1]);
+      if (!url) part.sound = undefined; // So "hear again" can try once more.
+      const heard = await now.speaker?.play({ text: part.text, url }).catch(() => "silent");
+      if (turn !== now.turn) return false;
+      if (heard === "silent") { all = false; break; }
+    }
+    setSaying(-1);
+    setPhase("idle");
+    return all;
+  }
 
   /** Says each part in turn. True once all of it was heard. */
   async function say(list: Said[], mark: boolean) {
@@ -57,8 +100,21 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
     setTalk([]);
     setAsked("");
     setNote("");
+    const now = live.current;
     const ready = isMicrophoneReady();
-    if (await say([...parts, says(ready ? "ask" : "askTap")], true) && ready) hear();
+    // On from the start, so that her voice stays the same when it is their turn to ask.
+    if (ready) void askForMicrophone();
+    let list = review;
+    if (list === "waiting") {
+      const turn = ++now.turn;
+      setPhase("thinking");
+      list = await getReview();
+      if (turn !== now.turn) return;
+      setReview(list);
+    }
+    const ask = says(ready ? "ask" : "askTap");
+    const heard = list ? await sayReview(list) && await say([ask], false) : await say([...own, ask], true);
+    if (heard && ready) hear();
   }
 
   function hear() {
@@ -95,7 +151,7 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
       const response = await fetch("/api/ask", {
         method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
-          scenarioId: scenario.id, lang, outcome: secret ? (secret === "practice" ? "gave" : "leaked") : outcome(result), question,
+          scenarioId: scenario.id, lang, outcome: kind, question, messages: heardMessages,
           stepIds: messages.flatMap((message) => message.stepId ?? []), earlier: now.talk.slice(-2),
         }),
       });
@@ -137,12 +193,13 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
     heading.current?.focus();
     if (secret) navigator.vibrate?.([120, 80, 120]);
     const begin = window.setTimeout(() => void tell(), 300);
-    const hush = () => { if (document.hidden) { now.turn += 1; speaker.stop(); now.stopListening(); setSaying(-1); setPhase("idle"); } };
+    const hush = () => { if (document.hidden) { now.turn += 1; speaker.stop(); now.stopListening(); releaseMicrophone(); setSaying(-1); setPhase("idle"); setReview((was) => (was === "waiting" ? null : was)); } };
     document.addEventListener("visibilitychange", hush);
     return () => {
       window.clearTimeout(begin);
       now.turn += 1;
       now.stopListening();
+      releaseMicrophone();
       speaker.dispose?.();
       document.removeEventListener("visibilitychange", hush);
     };
@@ -167,7 +224,9 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
               <p className="you">{last.question}</p>
               <p className={last.answer ? undefined : "wait"}>{last.answer || strings.working[lang]}</p>
             </>
-          ) : parts.map((part, i) => <p key={part.id} className={i === saying ? "now" : undefined}>{part.text[lang]}</p>)}
+          ) : review === "waiting" ? <p className="wait">{strings.lookingBack[lang]}</p>
+            : (review?.map((part) => part.text) ?? own.map((part) => part.text[lang]))
+              .map((text, i) => <p key={i} className={i === saying ? "now" : undefined}>{text}</p>)}
         </div>
       </div>
       {note && <p className="status" role="status">{note}</p>}

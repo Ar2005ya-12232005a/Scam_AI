@@ -1,5 +1,7 @@
 import { audioUrl, openingUrl, voices } from "@/lib/audio";
 import type { Lang, Step } from "@/lib/types";
+import { levelled } from "./level";
+import { toWav } from "./recorder";
 
 const SILENCE = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQQAAAAAAAAA";
 /** How long the caller may take to "pick up" while the first line loads. */
@@ -7,6 +9,18 @@ const FIRST_WAIT_MS = 3500;
 const NEXT_WAIT_MS = 5000;
 
 const wait = (ms: number) => new Promise<null>((resolve) => window.setTimeout(() => resolve(null), ms));
+
+const RATE = 24000;
+/** Every line at the same loudness, whichever voice or recording it is. The sound as it came, if that fails. */
+async function evenly(blob: Blob): Promise<Blob> {
+  try {
+    const decoder = new OfflineAudioContext(1, 1, RATE);
+    const sound = await decoder.decodeAudioData(await blob.arrayBuffer());
+    return new Blob([toWav(levelled(sound.getChannelData(0), RATE), RATE, RATE)], { type: "audio/wav" });
+  } catch {
+    return blob;
+  }
+}
 
 /** Words ready to be said. With no url, the phone's own voice reads them. */
 export interface Sound {
@@ -63,7 +77,7 @@ export function createSpeaker(scenarioId: string, lang: Lang, player = new Audio
     return fetch(url, init)
       .then(async (response) => {
         if (!response.ok) return null;
-        const blob = await response.blob();
+        const blob = await evenly(await response.blob());
         if (disposed) return null;
         const url = URL.createObjectURL(blob);
         urls.add(url);

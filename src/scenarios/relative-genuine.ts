@@ -67,8 +67,8 @@ export const relativeGenuine: Scenario = {
     close: {
       id: "close",
       line: {
-        hi: "जी बिल्कुल। आपका दिन शुभ हो, नमस्ते।",
-        en: "Of course. Have a good day, goodbye.",
+        hi: "जी बिल्कुल। मुझे बस यही बताना था, आपके समय के लिए धन्यवाद। अब आप फ़ोन रख सकते हैं, नमस्ते।",
+        en: "Of course. That was all I had to tell you, thank you for your time. You can hang up now. Goodbye.",
       },
       tactics: [],
       signal: "none",

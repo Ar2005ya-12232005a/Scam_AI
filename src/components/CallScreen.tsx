@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { fillers, pause } from "@/lib/audio";
+import { saidGoodbye } from "@/lib/engine";
 import { findSecret, saysCode } from "@/lib/secrets";
 import type { PathEntry, ReplyKind, Step } from "@/lib/types";
 import { contactName, hidden, type Message, type RoundProps } from "./contact";
@@ -8,7 +9,7 @@ import { canListen, listen } from "./listen";
 import { answerTo } from "./reply";
 import { helperUrl, says } from "./explain";
 import { asksForCode, makeCode, PracticeSms } from "./PracticeSms";
-import { askForMicrophone } from "./recorder";
+import { askForMicrophone, releaseMicrophone } from "./recorder";
 import { startRinging } from "./ringtone";
 import { Sheet } from "./Sheet";
 import { createSpeaker, type Sound, type Speaker } from "./speaker";
@@ -225,6 +226,11 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     navigator.vibrate?.(60);
     setHelping(false);
     setPhase("over");
+    // A genuine caller has just said goodbye and asked them to hang up, so there is nothing left to choose.
+    if (saidGoodbye(scenario, now.step)) {
+      onEnd([...now.path, { stepId: now.step.id, reply: "comply" }], [...now.messages, spoken(now)]);
+      return;
+    }
     const question = says("choose");
     void now.speaker?.play({ text: question.text[lang], url: helperUrl(question.id, lang) });
   }
@@ -256,7 +262,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
         <>
           <p className="wa-privacy">{strings.privacy[lang]}</p>
           <div className="wa-ring">
-            <button onClick={onCancel}><span className="wa-no"><Icon name="hangup" /></span>{strings.decline[lang]}</button>
+            <button onClick={() => { releaseMicrophone(); onCancel(); }}><span className="wa-no"><Icon name="hangup" /></span>{strings.decline[lang]}</button>
             <button onClick={answer}>
               <span className="wa-yes"><Icon name={isVideo ? "video" : "phone"} /></span>{strings.answer[lang]}
             </button>

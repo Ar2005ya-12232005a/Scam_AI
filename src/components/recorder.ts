@@ -61,8 +61,8 @@ export function createEar(rate: number) {
 }
 
 /** A small mono WAV file, which every speech service can read. */
-export function toWav(samples: Float32Array, rate: number): ArrayBuffer {
-  const step = Math.max(1, rate / RATE);
+export function toWav(samples: Float32Array, rate: number, wanted = RATE): ArrayBuffer {
+  const step = Math.max(1, rate / wanted);
   const outRate = Math.round(rate / step);
   const count = Math.floor(samples.length / step);
   const view = new DataView(new ArrayBuffer(44 + count * 2));
@@ -94,11 +94,32 @@ const WORKLET = `registerProcessor("mic", class extends AudioWorkletProcessor {
   }
 });`;
 
+/**
+ * Phones play sound differently while the microphone is on: another loudness, often another
+ * speaker. So once a call has it, it stays on until the round is over, and every line sounds alike.
+ * Nothing is kept or sent except while a reply is being recorded.
+ */
+let holding = false;
+let held: MediaStream | null = null;
+const works = (stream: MediaStream | null) => stream?.getAudioTracks().some((track) => track.readyState === "live" && !track.muted) ?? false;
+const stopTracks = (stream: MediaStream | null) => stream?.getTracks().forEach((track) => track.stop());
+
+/** Turns the microphone off at the end of a round. */
+export function releaseMicrophone() {
+  holding = false;
+  stopTracks(held);
+  held = null;
+}
+
 async function microphone(): Promise<MediaStream> {
+  if (held && works(held)) return held;
+  stopTracks(held);
+  held = null;
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
   allowed = true;
+  if (holding) held = stream;
   return stream;
 }
 
@@ -126,14 +147,17 @@ function wake(): AudioContext {
   return context;
 }
 
-/** Call in the tap that answers a call. Asks for the microphone once, before the caller talks. False = not allowed. */
+/** Call in the tap that answers a call. Opens the microphone before the caller talks and keeps it on until `releaseMicrophone`. False = not allowed. */
 export async function askForMicrophone(): Promise<boolean> {
   if (!canRecord()) return true;
   try {
     wake();
-    (await microphone()).getTracks().forEach((track) => track.stop());
+    holding = true;
+    const stream = await microphone();
+    if (!holding) stopTracks(stream); // They left while the phone was asking.
     return true;
   } catch {
+    holding = false;
     return false;
   }
 }
@@ -201,7 +225,7 @@ export function record(lang: Lang, { onText, onFail }: Handlers): { cancel: () =
     } catch {
       return fail("blocked");
     }
-    const stop = () => stream.getTracks().forEach((track) => track.stop());
+    const stop = () => { if (stream !== held) stopTracks(stream); };
     release = stop;
     if (over || sent) return close();
     try {

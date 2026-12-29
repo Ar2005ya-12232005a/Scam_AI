@@ -7,13 +7,55 @@ export const arrestA: Scenario = {
   truth: "scam",
   channel: "call",
   caller: { hi: "अनजान नंबर · वीडियो कॉल", en: "Unknown number · Video call" },
-  start: "parcel",
+  start: "hello",
   steps: {
+    hello: {
+      id: "hello",
+      line: {
+        hi: "नमस्ते, मैं पार्सल पूछताछ दफ़्तर से शर्मा बोल रहा हूँ। दो मिनट बात हो सकती है? घबराने की कोई बात नहीं है।",
+        en: "Hello, this is Sharma from the parcel enquiry office. Can you talk for two minutes? There is nothing to worry about.",
+      },
+      tactics: [],
+      signal: "none",
+      choices: [
+        { kind: "comply", text: { hi: "जी, बताइए।", en: "Yes, go ahead." }, next: "sent" },
+        { kind: "question", text: { hi: "किस बारे में बात करनी है?", en: "What is it about?" }, next: "sent" },
+        { kind: "resist", text: { hi: "अभी समय नहीं है।", en: "I don't have time now." }, next: "sent" },
+      ],
+    },
+    sent: {
+      id: "sent",
+      line: {
+        hi: "धन्यवाद। क्या इस हफ़्ते आपने कोई पार्सल विदेश भेजा है? हमारे पास एक पार्सल रुका है, जिस पर आपका नाम और यही फ़ोन नंबर लिखा है।",
+        en: "Thank you. Did you send any parcel abroad this week? We are holding one that has your name and this phone number on it.",
+      },
+      tactics: ["authority"],
+      signal: "soft",
+      choices: [
+        { kind: "comply", text: { hi: "नहीं, हमने कुछ नहीं भेजा।", en: "No, I haven't sent anything." }, next: "papers" },
+        { kind: "question", text: { hi: "उसमें क्या है?", en: "What is in it?" }, next: "papers" },
+        { kind: "resist", text: { hi: "आपके पास मेरा नंबर कैसे आया?", en: "How did you get my number?" }, next: "papers" },
+      ],
+    },
+    papers: {
+      id: "papers",
+      line: {
+        hi: "अच्छा, यह तो अजीब बात है। क्या हाल में कहीं अपने पहचान पत्र की कॉपी दी थी, जैसे किसी होटल या मोबाइल की दुकान पर? शायद किसी ने उसका गलत इस्तेमाल किया है।",
+        en: "That is strange. Did you give a copy of your ID card anywhere lately, like a hotel or a mobile shop? Somebody may have misused it.",
+      },
+      tactics: ["authority"],
+      signal: "soft",
+      choices: [
+        { kind: "comply", text: { hi: "हाँ, एक दुकान पर दी थी।", en: "Yes, I gave it at a shop." }, next: "parcel" },
+        { kind: "question", text: { hi: "इससे क्या हो सकता है?", en: "What can happen because of that?" }, next: "parcel" },
+        { kind: "resist", text: { hi: "यह मैं आपको क्यों बताऊँ?", en: "Why should I tell you that?" }, next: "parcel" },
+      ],
+    },
     parcel: {
       id: "parcel",
       line: {
-        hi: "नमस्ते, मैं साइबर सेल से इंस्पेक्टर शर्मा बोल रहा हूँ। आपके नाम के एक पार्सल में गैरकानूनी सामान मिला है।",
-        en: "Hello, this is Inspector Sharma from the Cyber Cell. A parcel in your name was found with illegal items.",
+        hi: "मुझे आप पर भरोसा है और मैं मदद करना चाहता हूँ। पर साइबर सेल ने आज वह पार्सल खोला, और उसमें गैरकानूनी सामान निकला। काग़ज़ों में भेजने वाले का नाम आपका है।",
+        en: "I believe you, and I want to help. But the Cyber Cell opened that parcel today and found illegal items in it. On paper, the sender is you.",
       },
       tactics: ["authority", "fear"],
       signal: "soft",
@@ -26,8 +68,8 @@ export const arrestA: Scenario = {
     warrant: {
       id: "warrant",
       line: {
-        hi: "यही बात अदालत में कहिएगा! सहयोग न करने पर अभी आपके नाम का वारंट जारी हो रहा है। कॉल पर बने रहिए।",
-        en: "Say that in court! If you don't cooperate, a warrant is being issued in your name right now. Stay on this call.",
+        hi: "मैं तो आपकी मदद कर रहा था। अगर आपने सहयोग नहीं किया, तो आज ही आपके नाम का वारंट निकल जाएगा। कॉल पर बने रहिए।",
+        en: "I was only trying to help you. If you do not cooperate, a warrant will be issued in your name today. Please stay on this call.",
       },
       tactics: ["fear", "urgency", "authority"],
       signal: "clear",
@@ -44,8 +86,8 @@ export const arrestA: Scenario = {
     arrest: {
       id: "arrest",
       line: {
-        hi: "आपके ख़िलाफ़ केस दर्ज हो चुका है। आप अभी से डिजिटल अरेस्ट में हैं। कॉल मत काटिए।",
-        en: "A case has been filed against you. You are under digital arrest from now. Do not cut this call.",
+        hi: "अभी साइबर सेल से बात हुई है। आपके नाम पर केस दर्ज हो चुका है, और जाँच पूरी होने तक आप डिजिटल अरेस्ट में हैं। कॉल मत काटिए।",
+        en: "I have just spoken to the Cyber Cell. A case is filed in your name, and until it is cleared you are under digital arrest. Do not cut this call.",
       },
       tactics: ["authority", "fear"],
       signal: "clear",

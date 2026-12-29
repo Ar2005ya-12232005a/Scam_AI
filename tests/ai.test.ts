@@ -217,9 +217,9 @@ describe("generateReply", () => {
     },
   );
 
-  it("keeps the first two sentences, where the answer is", async () => {
-    mockModelJson({ kind: "resist", line: "One. Two. Three." });
-    expect(await generateReply(makeInput())).toEqual({ kind: "resist", line: "One. Two." });
+  it("keeps the first three sentences, and drops the rest", async () => {
+    mockModelJson({ kind: "resist", line: "One. Two. Three. Four." });
+    expect(await generateReply(makeInput())).toEqual({ kind: "resist", line: "One. Two. Three." });
   });
 
   it("remembers the talk so far, without its digits", async () => {

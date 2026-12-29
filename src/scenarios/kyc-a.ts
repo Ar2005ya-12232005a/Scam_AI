@@ -6,13 +6,41 @@ export const kycA: Scenario = {
     truth: "scam",
     channel: "chat",
     caller: { hi: "नीलगगन ग्रामीण बैंक (काल्पनिक)", en: "Neelgagan Gramin Bank (fictional)" },
-    start: "open",
+    start: "hello",
     steps: {
+        hello: {
+            id: "hello",
+            line: {
+                hi: "नमस्ते, यह नीलगगन ग्रामीण बैंक की ग्राहक सेवा है। इतने सालों से हमारे साथ जुड़े रहने के लिए धन्यवाद। क्या एक मिनट बात हो सकती है?",
+                en: "Hello, this is customer care at Neelgagan Gramin Bank. Thank you for being with us for so many years. May we take a minute?",
+            },
+            tactics: [],
+            signal: "none",
+            choices: [
+                { kind: "comply", text: { hi: "जी, बताइए।", en: "Yes, go ahead." }, next: "records" },
+                { kind: "question", text: { hi: "किस बारे में?", en: "What is it about?" }, next: "records" },
+                { kind: "resist", text: { hi: "आप कौन हैं?", en: "Who are you?" }, next: "records" },
+            ],
+        },
+        records: {
+            id: "records",
+            line: {
+                hi: "इस हफ़्ते हम पुराने ग्राहकों के रिकॉर्ड देख रहे हैं। क्या आपको याद है कि आपने शाखा में KYC आखिरी बार कब करवाया था?",
+                en: "This week we are going through the records of our older customers. Do you remember when you last did your KYC at the branch?",
+            },
+            tactics: ["authority"],
+            signal: "soft",
+            choices: [
+                { kind: "comply", text: { hi: "शायद दो-तीन साल पहले।", en: "Perhaps two or three years ago." }, next: "open" },
+                { kind: "question", text: { hi: "यह क्यों पूछ रहे हैं?", en: "Why do you ask?" }, next: "open" },
+                { kind: "resist", text: { hi: "यह बात मुझे शाखा में ही करनी है।", en: "I will talk about this at the branch." }, next: "open" },
+            ],
+        },
         open: {
             id: "open",
             line: {
-                hi: "प्रिय ग्राहक, आपके खाते का KYC अपडेट बाकी है। आज रात तक अपडेट न होने पर खाता बंद कर दिया जाएगा।",
-                en: "Dear customer, your account's KYC update is pending. If it is not updated by tonight, the account will be blocked.",
+                hi: "देखने के लिए धन्यवाद। आपका KYC पुराना हो चुका है, और नए नियम के अनुसार आज आखिरी दिन है। अपडेट नहीं हुआ तो खाता आज रात बंद हो जाएगा।",
+                en: "Thank you for waiting. Your KYC is out of date, and under the new rule today is the last day. If it is not updated, the account will be blocked tonight.",
             },
             tactics: ["urgency", "fear"],
             signal: "clear",

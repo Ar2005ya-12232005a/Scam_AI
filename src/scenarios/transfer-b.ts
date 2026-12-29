@@ -6,13 +6,41 @@ export const transferB: Scenario = {
     truth: "scam",
     channel: "chat",
     caller: { hi: "अनजान नंबर · संदेश", en: "Unknown number · Chat" },
-    start: "plea",
+    start: "hello",
     steps: {
+        hello: {
+            id: "hello",
+            line: {
+                hi: "नमस्ते, मैं आपके मोहल्ले में डिलीवरी का काम करता हूँ। पिछले हफ़्ते आपकी गली में पार्सल देने आया था। एक मिनट बात हो सकती है?",
+                en: "Hello, I do deliveries in your area. I brought a parcel to your lane last week. Do you have a minute?",
+            },
+            tactics: [],
+            signal: "none",
+            choices: [
+                { kind: "comply", text: { hi: "जी, बताइए।", en: "Yes, go ahead." }, next: "double" },
+                { kind: "question", text: { hi: "मेरा नंबर कैसे मिला?", en: "How did you get my number?" }, next: "double" },
+                { kind: "resist", text: { hi: "मुझे याद नहीं है।", en: "I don't remember you." }, next: "double" },
+            ],
+        },
+        double: {
+            id: "double",
+            line: {
+                hi: "दवा का बिल भर रहा था, और पैसे दो बार कट गए। दुकान वाले ने बताया कि एक भुगतान किसी गलत नंबर पर चला गया।",
+                en: "I was paying a medicine bill, and the money went out twice. The shopkeeper told me one payment went to a wrong number.",
+            },
+            tactics: ["guilt"],
+            signal: "soft",
+            choices: [
+                { kind: "comply", text: { hi: "अरे, यह तो बुरा हुआ।", en: "Oh, that is bad luck." }, next: "plea" },
+                { kind: "question", text: { hi: "इसमें मुझसे क्या मदद चाहिए?", en: "What can I do about it?" }, next: "plea" },
+                { kind: "resist", text: { hi: "यह आप बैंक से पूछिए।", en: "Ask your bank about that." }, next: "plea" },
+            ],
+        },
         plea: {
             id: "plea",
             line: {
-                hi: "नमस्ते, आपके मोहल्ले में मेरा डिलीवरी का काम है। दवा का बिल भरते समय दो हज़ार चार सौ रुपये दो बार कट गए और एक भुगतान आपके नंबर पर चला गया। दुकान बंद होने वाली है, अभी लौटा दीजिए।",
-                en: "Hello, I do deliveries in your area. While paying a medicine bill, two thousand four hundred rupees went out twice, and one payment reached your number. The shop is about to close, so please return it now.",
+                hi: "वह नंबर आपका है। दो हज़ार चार सौ रुपये थे, मेरी दो दिन की कमाई। दुकान बंद होने वाली है, अभी लौटा देंगे तो दवा मिल जाएगी।",
+                en: "That number is yours. It was two thousand four hundred rupees, two days of my earnings. The shop is about to close, so if you return it now I can still get the medicine.",
             },
             tactics: ["guilt", "urgency", "money_request"],
             signal: "clear",

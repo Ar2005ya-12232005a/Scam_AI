@@ -37,6 +37,7 @@ export const strings = {
   cannotSee: { en: "They cannot see your conversations.", hi: "आपकी बातचीत उन्हें नहीं दिखेगी।" },
   revoke: { en: "Stop sharing", hi: "साझा करना बंद करें" },
   stopped: { en: "Sharing stopped.", hi: "साझा करना बंद हो गया।" },
+  lookingBack: { en: "Let me look at how your conversation went…", hi: "देखती हूँ, आपकी बातचीत कैसी रही…" },
   working: { en: "Please wait…", hi: "कृपया रुकें…" },
   online: { en: "online", hi: "ऑनलाइन" },
   notContact: { en: "Not in your contacts", hi: "यह नंबर आपके संपर्कों में नहीं है" },

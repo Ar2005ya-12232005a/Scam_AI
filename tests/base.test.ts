@@ -22,6 +22,7 @@ describe("engine", () => {
 
   it("marks the first clear step the user carried on past", () => {
     const path: PathEntry[] = [
+      ...["hello", "sent", "papers"].map((stepId) => ({ stepId, reply: "comply" as const })),
       { stepId: "parcel", reply: "question" },
       { stepId: "arrest", reply: "comply" },
       { stepId: "secrecy", reply: "verify" },
@@ -40,7 +41,7 @@ describe("engine", () => {
 describe("POST /api/turn", () => {
   it("moves to the next scripted line", async () => {
     const { body } = await turn(request([], { type: "tap", kind: "comply" }));
-    expect(body).toMatchObject({ status: "next", stepId: "arrest", source: "script", line: arrestA.steps.arrest.line.hi });
+    expect(body).toMatchObject({ status: "next", stepId: "sent", source: "script", line: arrestA.steps.sent.line.hi });
   });
 
   it("ends when the user hangs up to check", async () => {

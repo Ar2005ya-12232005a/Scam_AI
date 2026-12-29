@@ -3,13 +3,14 @@ import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 const DEFAULT_MODEL = "gemini-3.1-flash-lite";
 const SECOND_MODEL = "gemini-3.5-flash-lite";
 const TIMEOUT_MS = 6_000;
+const CAREFUL_TIMEOUT_MS = 10_000;
 /** Requests sometimes stall. After each of these waits, or a failure, we ask again, and the first answer wins. */
 const RETRY_AFTER_MS = [1_000, 2_500];
 
-interface Question { system: string; prompt: string; schema: object }
+interface Question { system: string; prompt: string; schema: object; /** Think for longer, for an answer that nobody is waiting on the line for. */ careful?: boolean }
 
 /** Asks Gemini for JSON. Returns the raw text, or null, and never throws, on a missing key, timeout or failure. */
-export async function askGemini({ system, prompt, schema }: Question): Promise<string | null> {
+export async function askGemini({ system, prompt, schema, careful = false }: Question): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
@@ -24,7 +25,7 @@ export async function askGemini({ system, prompt, schema }: Question): Promise<s
       config: {
         systemInstruction: system,
         responseMimeType: "application/json",
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        thinkingConfig: { thinkingLevel: careful ? ThinkingLevel.LOW : ThinkingLevel.MINIMAL },
         // Standard JSON Schema: type names are lowercase, unlike the SDK's `Type` enum.
         responseJsonSchema: schema,
         abortSignal: controller.signal,
@@ -47,8 +48,8 @@ export async function askGemini({ system, prompt, schema }: Question): Promise<s
       };
       attempt();
       timers.push(
-        ...RETRY_AFTER_MS.map((ms) => setTimeout(attempt, ms)),
-        setTimeout(() => { controller.abort(); reject(new Error("AI timeout")); }, TIMEOUT_MS),
+        ...RETRY_AFTER_MS.map((ms) => setTimeout(attempt, careful ? ms * 3 : ms)),
+        setTimeout(() => { controller.abort(); reject(new Error("AI timeout")); }, careful ? CAREFUL_TIMEOUT_MS : TIMEOUT_MS),
       );
     });
     return response.text || null;

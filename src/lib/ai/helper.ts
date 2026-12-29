@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Lang, Scenario } from "@/lib/types";
 import { askGemini } from "./gemini";
 import { allowAiRequest } from "./limits";
+import { conversation, type Spoken } from "./review-facts";
 import { hideDigits, isSafeLine } from "./safety";
 
 export const outcomeFacts = {
@@ -20,15 +21,17 @@ export interface HelperInput {
   outcome: keyof typeof outcomeFacts;
   /** Script steps the person reached. */
   stepIds: string[];
+  /** The conversation itself. Without it, the script stands in. */
+  messages?: Spoken[];
   earlier: { question: string; answer: string }[];
   question: string;
   visitorId: string;
 }
 
 const answerSchema = z.object({ answer: z.string() });
-const clean = (text: string) => hideDigits(text).replace(/[<>]/g, " ");
+export const clean = (text: string) => hideDigits(text).replace(/[<>]/g, " ");
 /** The helpline and its website are the only number and link the helper may say. */
-const isSafeAnswer = (answer: string, lang: Lang) =>
+export const isSafeAnswer = (answer: string, lang: Lang) =>
   isSafeLine(answer.replace(/1930|१९३०|(?:www\.)?cybercrime\.gov\.in/g, ""), lang);
 
 const system = (lang: Lang) => [
@@ -50,12 +53,12 @@ const system = (lang: Lang) => [
 export async function answerQuestion(input: HelperInput): Promise<string | null> {
   if (!process.env.GEMINI_API_KEY?.trim() || !allowAiRequest(input.visitorId)) return null;
   const { scenario, lang } = input;
-  const lines = input.stepIds.flatMap((id) => (Object.hasOwn(scenario.steps, id) ? [`- "${scenario.steps[id].line[lang]}"`] : []));
+  const lines = input.messages?.length ? conversation(scenario, input.messages) : input.stepIds.flatMap((id) => (Object.hasOwn(scenario.steps, id) ? [`- "${scenario.steps[id].line[lang]}"`] : []));
   const prompt = [
     `The practice was a ${scenario.channel === "call" ? "phone call" : "chat"} from: ${scenario.caller[lang]}`,
     `It was ${scenario.truth === "scam" ? "a SCAM" : "GENUINE"}. Why: ${scenario.debrief[lang]}`,
     `How the person did: ${outcomeFacts[input.outcome]}`,
-    "What the other side said:",
+    "What was said:",
     ...lines,
     ...input.earlier.flatMap((turn) => [`Earlier question: ${clean(turn.question)}`, `Your answer: ${clean(turn.answer)}`]),
     `<question>${clean(input.question)}</question>`,
