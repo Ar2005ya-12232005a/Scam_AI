@@ -49,7 +49,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     return () => {
       now.turn += 1;
       now.stopListening();
-      speaker.stop();
+      speaker.dispose?.();
       window.removeEventListener("pagehide", hush);
     };
   }, [scenario, lang]);
@@ -70,7 +70,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     const turn = ++now.turn;
     now.stopListening();
     setPhase("speaking");
-    const heard = await now.speaker?.play(sound);
+    const heard = await now.speaker?.play(sound).catch(() => "silent");
     if (turn !== now.turn) return;
     if (heard === "silent") {
       setCaptions(true);
@@ -237,7 +237,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
           {notice && phase !== "over" && <p className="wa-silent" role="status">{strings[notice][lang]}</p>}
           {byHand && phase !== "over" && (
             <form onSubmit={submit}>
-              <button type="button" className="wa-help" onClick={() => setHelping(true)} aria-label={strings.needHelp[lang]}>?</button>
+              <button type="button" className="wa-help" disabled={phase === "thinking"} onClick={() => setHelping(true)} aria-label={strings.needHelp[lang]}>?</button>
               <div className="wa-field">
                 <input value={typed} maxLength={300} autoComplete="off" enterKeyHint="send" onChange={(e) => setTyped(e.target.value)}
                   placeholder={strings.typeReply[lang]} aria-label={strings.typeReply[lang]} />

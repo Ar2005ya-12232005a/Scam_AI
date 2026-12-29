@@ -17,10 +17,12 @@ interface Props {
   invite: string | null;
   onLang: (lang: Lang) => void;
   onStart: () => void;
+  onPrivate?: () => void;
+  onBack?: () => void;
 }
 
 /** Parent: one button. Also shown after a declined call, as the "phone at rest". */
-export function StartScreen({ lang, done, rounds, invite, onLang, onStart }: Props) {
+export function StartScreen({ lang, done, rounds, invite, onLang, onStart, onPrivate, onBack }: Props) {
   const sharing = useIsSharing();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<"inviteInvalid" | "inviteOwn" | "failed" | null>(null);
@@ -28,6 +30,7 @@ export function StartScreen({ lang, done, rounds, invite, onLang, onStart }: Pro
   const asking = invite !== null && !dead;
 
   async function start() {
+    if (dead) return onPrivate?.();
     if (!asking) return onStart();
     setBusy(true);
     setProblem(null);
@@ -50,7 +53,8 @@ export function StartScreen({ lang, done, rounds, invite, onLang, onStart }: Pro
       {asking && <p className="safety shares"><Icon name="family" />{strings.startShares[lang]}</p>}
       {problem && <p className="status" role="status">{strings[problem][lang]}</p>}
       <button className="primary" disabled={busy} onClick={start}>{strings[busy ? "working" : done ? "again" : "start"][lang]}</button>
-      {asking && <button className="quiet" disabled={busy} onClick={onStart}>{strings.noShare[lang]}</button>}
+      {asking && <button className="quiet" disabled={busy} onClick={onPrivate}>{strings.noShare[lang]}</button>}
+      {onBack && <button className="quiet" onClick={onBack}><Icon name="back" />{lang === "hi" ? "वापस" : "Back"}</button>}
       <p className="count">{strings.roundOf[lang].replace("{n}", String(done + 1)).replace("{all}", String(rounds))}</p>
       <ul className="card facts">
         <li><Icon name="phone" />{strings.briefing[lang]}</li>

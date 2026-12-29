@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { pickNextScenario, scoreLeak, scoreRound } from "@/lib/engine";
 import { hasAccepted, saveResult } from "@/lib/family";
 import { defaultPlan, savedPlan, savePlan, scenariosFor, type Plan } from "@/lib/plan";
@@ -13,12 +13,13 @@ import { ChatScreen } from "./ChatScreen";
 import { CompassScreen } from "./CompassScreen";
 import type { Message, RoundProps } from "./contact";
 import { FinishScreen } from "./FinishScreen";
-import { useInvite, useIsReady, useIsSharing } from "./invite";
+import { canShareRound, useInvite, useIsReady, useIsSharing } from "./invite";
 import { ReplayScreen } from "./ReplayScreen";
 import { SecretScreen } from "./SecretScreen";
 import styles from "./Landing.module.css";
 import { SetupScreen } from "./SetupScreen";
 import { StartScreen } from "./StartScreen";
+import { tips } from "./strings";
 
 interface Finished { scenario: Scenario; result: RoundResult; messages: Message[]; history: RoundResult[] }
 
@@ -31,19 +32,27 @@ type Screen =
   | { name: "finish"; history: RoundResult[] };
 
 export function PracticeApp({ initialLang = "en" }: { initialLang?: Lang }) {
+  const invite = useInvite();
+  return <PracticeSession key={JSON.stringify(invite)} initialLang={initialLang} invite={invite} />;
+}
+
+function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: ReturnType<typeof useInvite> }) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const [screen, setScreen] = useState<Screen>({ name: "start" });
   const [declined, setDeclined] = useState<Scenario | null>(null);
   const [done, setDone] = useState(0);
   const [trying, setTrying] = useState<Plan | null>(null);
-  const [answered, setAnswered] = useState<string | null>(null);
-  const invite = useInvite();
+  const [privateSession, setPrivateSession] = useState(false);
+  const [syncFailed, setSyncFailed] = useState(false);
+  const historyRef = useRef<RoundResult[] | null>(null);
   const sharing = useIsSharing();
   const ready = useIsReady();
-  const asking = invite !== null && invite.token !== answered && !hasAccepted(invite.token);
+  const asking = invite !== null && !privateSession && !hasAccepted(invite.token);
+  const localOnly = privateSession || !!trying;
+  const canShare = sharing && !localOnly && !asking;
   /** Someone who only opened the site is setting this up for somebody else. */
   const settingUp = !invite && !sharing && !trying;
-  const plan = trying ?? invite?.plan ?? (ready ? savedPlan() : null) ?? defaultPlan;
+  const plan = trying ?? (invite ? invite.plan : ready ? savedPlan() : null) ?? defaultPlan;
 
   function startRound() {
     let options = scenariosFor(plan, scenarios);
@@ -54,14 +63,23 @@ export function PracticeApp({ initialLang = "en" }: { initialLang?: Lang }) {
       options = chats.length ? chats : others.length ? others : options;
     }
     setDeclined(null);
-    setScreen({ name: "play", scenario: pickNextScenario(loadHistory(), options) });
+    // Keep this run intact even if storage fills up or another tab plays a round.
+    historyRef.current ??= loadHistory().filter((r) => r && typeof r.scenarioId === "string" &&
+      Array.isArray(r.seen) && Array.isArray(r.missed) &&
+      r.seen.every((t) => typeof t === "string" && Object.hasOwn(tips, t)) &&
+      ["blind", "calibrated", "no_trust"].includes(r.trust));
+    setScreen({ name: "play", scenario: pickNextScenario(historyRef.current, options) });
   }
 
   function keep(scenario: Scenario, messages: Message[], result: RoundResult): Finished {
-    const history = addResult(result);
+    addResult(result);
+    const history = [...(historyRef.current ?? []), result];
+    historyRef.current = history;
     setDone((n) => n + 1);
     // Sharing is optional, so a failure here must never interrupt practice.
-    saveResult(result).catch(() => {});
+    if (canShare && canShareRound(invite?.token, localOnly)) {
+      saveResult(result).catch(() => setSyncFailed(true));
+    }
     return { scenario, result, messages, history };
   }
 
@@ -86,10 +104,21 @@ export function PracticeApp({ initialLang = "en" }: { initialLang?: Lang }) {
       ) : (
         <StartScreen key={invite?.token} lang={lang} done={done} rounds={plan.rounds} onLang={setLang}
           invite={asking ? invite.token : null}
+          onPrivate={() => { setPrivateSession(true); startRound(); }}
+          onBack={trying ? () => {
+            setTrying(null);
+            setDeclined(null);
+            setDone(0);
+            historyRef.current = null;
+            window.scrollTo(0, 0);
+          } : undefined}
           onStart={() => {
-            if (asking) {
-              savePlan(plan);
-              setAnswered(invite.token);
+            if (invite && !privateSession) {
+              if (hasAccepted(invite.token)) savePlan(plan);
+              else {
+                setPrivateSession(true);
+                setSyncFailed(true);
+              }
             }
             startRound();
           }} />
@@ -110,16 +139,21 @@ export function PracticeApp({ initialLang = "en" }: { initialLang?: Lang }) {
         <ReplayScreen {...screen.round} lang={lang} onNext={() => setScreen({ name: "compass", history: screen.round.history })} />
       )}
       {screen.name === "compass" && (
-        <CompassScreen history={screen.history} lang={lang} done={done} rounds={plan.rounds}
+        <CompassScreen history={screen.history} lang={lang} done={done} rounds={plan.rounds} shared={canShare && !syncFailed}
           onNext={() => (done < plan.rounds ? startRound() : setScreen({ name: "finish", history: screen.history }))} />
       )}
       {screen.name === "finish" && (
-        <FinishScreen results={screen.history.slice(-done)} lang={lang}
+        <FinishScreen results={screen.history.slice(-done)} lang={lang} shared={canShare && !syncFailed}
           onMore={() => {
+            historyRef.current = null;
+            setSyncFailed(false);
             setDone(0);
             setTrying(null);
             setScreen({ name: "start" });
           }} />
+      )}
+      {syncFailed && (screen.name === "finish" || screen.name === "compass") && (
+        <p role="status">{lang === "hi" ? "कुछ नतीजे परिवार को नहीं भेजे जा सके।" : "Some results could not be shared with your family."}</p>
       )}
     </main>
   );

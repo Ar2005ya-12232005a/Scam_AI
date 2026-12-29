@@ -185,9 +185,11 @@ describe("family invite links", () => {
   });
 
   it("keeps only the newest five links", async () => {
-    const first = await newInvite();
-    const second = await newInvite();
-    for (let i = 0; i < 4; i++) await newInvite();
+    // The test database counts whole milliseconds, so links made at once would tie.
+    const later = async () => { await new Promise((resolve) => setTimeout(resolve, 3)); return newInvite(); };
+    const first = await later();
+    const second = await later();
+    for (let i = 0; i < 4; i++) await later();
     expect(await accept(parent, first)).toBe("invalid");
     expect(await accept(parent, second)).toBe("ok");
   });

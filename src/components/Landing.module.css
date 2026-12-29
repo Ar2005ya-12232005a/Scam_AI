@@ -37,7 +37,6 @@
   place-items: center;
   aspect-ratio: 500/520;
   container-type: inline-size;
-  cursor: pointer;
 }
 .scene::before {
   content: "";
@@ -47,7 +46,7 @@
   border-radius: 50%;
   background: linear-gradient(140deg,#ffe7b1,#f9c86f);
 }
-.details { position: absolute; width: 100%; filter: drop-shadow(0 6px 6px #70450d20); }
+.details { position: absolute; pointer-events: none; width: 100%; filter: drop-shadow(0 6px 6px #70450d20); }
 .phone {
   position: relative;
   transform: rotate(7deg);
@@ -81,9 +80,9 @@
 .caller { margin-top: 10cqw; font-size: 3.2cqw; color: #c8e3da; text-align: center; }
 .caller strong { display: block; font-size: 4.4cqw; color: white; margin-bottom: 1cqw; }
 .controls { display: flex; width: 100%; justify-content: space-evenly; margin: auto 0 7cqw; font-size: 3cqw; }
-.controls span { display: grid; justify-items: center; gap: 1.5cqw; }
+.controls > * { display: grid; justify-items: center; gap: 1.5cqw; }
 .scene .controls svg { width: 11cqw; height: 11cqw; padding: 2.8cqw; border-radius: 50%; background: #df4944; fill: white; }
-.scene .controls span + span svg { background: #1ba966; }
+.scene .controls button svg { background: #1ba966; }
 
 @media (max-width: 799px) {
   .home { max-width: 520px; margin-inline: auto; }
@@ -100,7 +99,7 @@
   .caller { margin: 0; text-align: left; font-size: 4cqw; }
   .caller strong { font-size: 4.6cqw; margin: 0; }
   .controls { width: auto; margin: 0 0 0 auto; gap: 2cqw; font-size: 0; }
-  .controls span { gap: 0; }
+  .controls > * { gap: 0; }
   .actions { gap: 12px; }
   .home .actions button { font-size: clamp(16px,4.5vw,18px); padding-inline: 10px; }
 }

@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createInvite } from "@/lib/family";
 import { defaultPlan, ROUNDS, scenariosFor, type Plan } from "@/lib/plan";
-import type { Lang } from "@/lib/types";
+import type { FamilyCode, Lang } from "@/lib/types";
 import { scenarios } from "@/scenarios";
 import { Header } from "./Header";
 import { Icon } from "./icons";
@@ -39,21 +39,36 @@ export function SetupScreen({ lang, onLang, onTry }: Props) {
   const [configure, setConfigure] = useState(false);
   const hi = lang === "hi";
   const [plan, setPlan] = useState<Plan>(defaultPlan);
-  const [theirs, setTheirs] = useState<Lang>(lang);
-  const [token, setToken] = useState("");
+  const [recipient, setRecipient] = useState<Lang | null>(null);
+  const theirs = recipient ?? lang;
+  const [invite, setInvite] = useState<FamilyCode | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [clipboard, setClipboard] = useState<{ link: string; copied: boolean } | null>(null);
   const stories = scenariosFor(plan, scenarios).length;
   // The choices live in the link itself, so changing one needs no new token.
-  const link = token && inviteLink(token, plan, theirs);
+  const link = invite ? inviteLink(invite.code, plan, theirs) : "";
+  useEffect(() => {
+    if (!invite) return;
+    const expire = () => {
+      if (Date.now() >= Date.parse(invite.expiresAt)) setInvite(null);
+    };
+    const timer = window.setTimeout(expire, Math.max(0, Date.parse(invite.expiresAt) - Date.now()));
+    window.addEventListener("focus", expire);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", expire);
+    };
+  }, [invite]);
 
   async function create() {
     setBusy(true);
-    setNotice("");
+    setFailed(false);
+    setClipboard(null);
     try {
-      setToken((await createInvite()).code);
+      setInvite(await createInvite());
     } catch {
-      setNotice(strings.failed[lang]);
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -62,9 +77,9 @@ export function SetupScreen({ lang, onLang, onTry }: Props) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
-      setNotice(strings.copied[lang]);
+      setClipboard({ link, copied: true });
     } catch {
-      setNotice(link);
+      setClipboard({ link, copied: false });
     }
   }
 
@@ -83,25 +98,24 @@ export function SetupScreen({ lang, onLang, onTry }: Props) {
           <button className="primary" onClick={tryCall}>
             <Icon name="phone" />{hi ? "कॉल का अभ्यास करें" : "Try a practice call"}
           </button>
-          <button className="secondary" onClick={() => { setTheirs(lang); setConfigure(true); window.scrollTo(0, 0); }}>
+          <button className="secondary" onClick={() => { setRecipient(theirs); setConfigure(true); window.scrollTo(0, 0); }}>
             <Icon name="family" />{hi ? "माता-पिता के लिए अभ्यास बनाएँ" : "Set up practice for my parents"}
           </button>
           {results}
         </div>
-        {/* A picture, but its buttons look real, so tapping it starts the call too. */}
-        <div className={styles.scene} aria-hidden="true" onClick={tryCall}>
+        <div className={styles.scene}>
           <div className={styles.phone}>
-            <div className={styles.avatar}><Icon name="person" /></div>
-            <div className={styles.caller}>
+            <div className={styles.avatar} aria-hidden="true"><Icon name="person" /></div>
+            <div className={styles.caller} aria-hidden="true">
               <strong>{hi ? "अनजान नंबर" : "Unknown number"}</strong>
               {hi ? "अभ्यास कॉल" : "Practice call"}
             </div>
             <div className={styles.controls}>
-              <span><Icon name="hangup" />{strings.decline[lang]}</span>
-              <span><Icon name="phone" />{strings.answer[lang]}</span>
+              <span aria-hidden="true"><Icon name="hangup" />{strings.decline[lang]}</span>
+              <button type="button" onClick={tryCall} aria-label={hi ? "अभ्यास कॉल उठाएँ" : "Answer practice call"}><Icon name="phone" />{strings.answer[lang]}</button>
             </div>
           </div>
-          <svg className={styles.details} viewBox="0 0 500 520" fill="none" strokeLinecap="round">
+          <svg aria-hidden="true" className={styles.details} viewBox="0 0 500 520" fill="none" strokeLinecap="round">
             <path d="M87 99l-22-16m35-1-8-23m-14 61-25-3" stroke="#d88222" strokeWidth="7"/>
             <path d="M394 144h62q21 0 21 21v26q0 21-21 21h-39l-24 17 2-17q-22 0-22-21v-26q0-21 21-21" fill="white"/>
             {[402,425,448].map(x => <circle key={x} cx={x} cy="178" r="6" fill="#107552"/>)}
@@ -124,7 +138,7 @@ export function SetupScreen({ lang, onLang, onTry }: Props) {
       <h1>{strings.setupTitle[lang]}</h1>
       <p className="lead">{strings.setupLead[lang]}</p>
       <div className="card">
-        <Choose title={strings.theirLanguage[lang]} value={theirs} onChange={setTheirs}
+        <Choose<Lang> title={strings.theirLanguage[lang]} value={theirs} onChange={setRecipient}
           options={[{ id: "en", label: "English" }, { id: "hi", label: "हिंदी" }]} />
         <Choose title={strings.setupChannel[lang]} value={plan.channel} onChange={(channel) => setPlan({ ...plan, channel })}
           options={(["both", "call", "chat"] as const).map((id) => ({ id, label: strings[id === "call" ? "calls" : id === "chat" ? "chats" : "both"][lang] }))} />
@@ -146,7 +160,9 @@ export function SetupScreen({ lang, onLang, onTry }: Props) {
         ) : (
           <button className="primary" disabled={busy} onClick={create}>{strings[busy ? "working" : "createLink"][lang]}</button>
         )}
-        <p className="status" role="status">{notice}</p>
+        <p className="status" role="status">
+          {failed ? strings.failed[lang] : clipboard?.link === link && (clipboard.copied ? strings.copied[lang] : link)}
+        </p>
       </div>
       {results}
       <button className="quiet" onClick={() => onTry(plan, theirs)}>{strings.tryIt[lang]}</button>

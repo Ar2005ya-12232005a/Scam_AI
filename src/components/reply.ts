@@ -22,8 +22,16 @@ export async function answerTo(scenario: Scenario, step: Step, lang: Lang, path:
       timer = window.setTimeout(() => reject(new Error("timeout")), PATIENCE_MS);
     });
     const turn: TurnResponse & { pass?: string } = await Promise.race([sendTurn({ scenarioId: scenario.id, lang, path, input }), patience]);
-    if (turn.status === "ended") return turn;
-    if (turn.status === "next") return { status: "next", reply: turn.reply, step: scenario.steps[turn.stepId], line: turn.line, pass: turn.pass };
+    if (turn.status === "ended" || turn.status === "next") {
+      // An older deployment may return a different branch. Only use wording
+      // that matches the transition in this device's scenario.
+      const local = follow(scenario, step, lang, chosen ?? turn.reply);
+      if (turn.status === "next" && local.status === "next" && local.reply === turn.reply &&
+          local.step.id === turn.stepId && typeof turn.line === "string" && turn.line.trim()) {
+        return { ...local, line: turn.line, pass: turn.pass };
+      }
+      return local;
+    }
   } catch {
     // Carry on below.
   } finally {
