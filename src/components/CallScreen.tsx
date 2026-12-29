@@ -22,6 +22,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd }: Props) {
   const player = useRef<HTMLAudioElement>(null);
   const subtitle = useRef<HTMLParagraphElement>(null);
   const choices = useRef<HTMLDivElement>(null);
+  const locked = useRef(false);
 
   useEffect(() => {
     if (!answered) return;
@@ -42,6 +43,12 @@ export function CallScreen({ scenario, lang, onCancel, onEnd }: Props) {
     if (choices.current) choices.current.scrollTop = 0;
   }, [step]);
 
+  // New buttons appear under the finger, so the second half of a double tap must not count.
+  function lock() {
+    locked.current = true;
+    window.setTimeout(() => { locked.current = false; }, 500);
+  }
+
   function play(line: Step) {
     const audio = player.current;
     if (!audio) return;
@@ -55,6 +62,8 @@ export function CallScreen({ scenario, lang, onCancel, onEnd }: Props) {
   }
 
   function respond(reply: ReplyKind, text: string) {
+    if (locked.current) return;
+    lock();
     // Tap-only calls use the exact same scripted step for text and recording.
     const next = advance(scenario, step, reply);
     const updated = [...path, { stepId: step.id, reply }];
@@ -88,7 +97,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd }: Props) {
           <p>{strings.privacy[lang]}</p>
           <div>
             <button onClick={onCancel}>{strings.decline[lang]}</button>
-            <button onClick={() => { setAnswered(true); play(step); }}>{strings.answer[lang]}</button>
+            <button onClick={() => { lock(); setAnswered(true); play(step); }}>{strings.answer[lang]}</button>
           </div>
         </div>
       ) : (
