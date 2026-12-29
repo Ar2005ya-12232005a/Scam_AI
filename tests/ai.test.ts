@@ -11,6 +11,7 @@ const GoogleGenAIMock = vi.fn(function GoogleGenAI() {
 });
 vi.mock("@google/genai", () => ({
   GoogleGenAI: GoogleGenAIMock,
+  ThinkingLevel: { MINIMAL: "MINIMAL" },
   Type: { OBJECT: "OBJECT", STRING: "STRING" },
 }));
 

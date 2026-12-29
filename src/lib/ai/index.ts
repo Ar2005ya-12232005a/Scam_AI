@@ -1,10 +1,10 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import { z } from "zod";
 import type { AiInput, AiReply, ReplyKind } from "@/lib/types";
 import { allowAiRequest } from "./limits";
 import { hideDigits, isSafeLine } from "./safety";
 
-const DEFAULT_MODEL = "gemini-3.8-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const TIMEOUT_MS = 4_000;
 
 function buildSystemInstruction(input: AiInput, allowedKinds: ReplyKind[]): string {
@@ -97,6 +97,9 @@ export async function generateReply(input: AiInput): Promise<AiReply | null> {
       config: {
         systemInstruction: buildSystemInstruction(input, allowedKinds),
         responseMimeType: "application/json",
+        thinkingConfig: {
+          thinkingLevel: ThinkingLevel.MINIMAL,
+        },
         responseJsonSchema: {
           type: Type.OBJECT,
           properties: {
