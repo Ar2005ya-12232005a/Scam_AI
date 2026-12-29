@@ -6,9 +6,9 @@ export const fillers: Record<string, Text> = {
 };
 
 /**
- * Where a caller's spoken line lives. It may be missing, so callers must carry
- * on with the phone's own voice, or the text, when it fails to load.
+ * Our recording of a caller's line, made with scripts/record-voices.py. If it
+ * does not load, calls carry on with the phone's own voice, or the text.
  */
 export function audioUrl(scenarioId: string, stepId: string, lang: Lang): string {
-  return `/api/voice/${scenarioId}/${stepId}/${lang}`;
+  return `/audio/${scenarioId}/${stepId}.${lang}.mp3`;
 }
