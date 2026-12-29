@@ -7,18 +7,46 @@ export const cardA: Scenario = {
   truth: "scam",
   channel: "call",
   caller: { hi: "अनजान नंबर · फ़ोन कॉल", en: "Unknown number · Phone call" },
-  start: "open",
+  start: "hello",
   steps: {
+    hello: {
+      id: "hello",
+      line: {
+        hi: "नमस्ते, मैं नीलगगन ग्रामीण बैंक की कार्ड सुरक्षा टीम से बोल रहा हूँ। आपके कार्ड की एक सामान्य जाँच करनी है। क्या अभी दो मिनट बात हो सकती है?",
+        en: "Hello, I am calling from the card security team at Neelgagan Gramin Bank. It is a routine check on your card. Is this a good time for two minutes?",
+      },
+      tactics: [],
+      signal: "none",
+      choices: [
+        { kind: "comply", text: { hi: "जी, बताइए।", en: "Yes, go ahead." }, next: "used" },
+        { kind: "question", text: { hi: "कैसी जाँच?", en: "What kind of check?" }, next: "used" },
+        { kind: "resist", text: { hi: "अभी समय नहीं है।", en: "I don't have time now." }, next: "used" },
+      ],
+    },
+    used: {
+      id: "used",
+      line: {
+        hi: "धन्यवाद। क्या आज आपने अपने कार्ड से कहीं भुगतान किया है, किसी दुकान पर या फ़ोन से?",
+        en: "Thank you. Have you paid with your card anywhere today, at a shop or on your phone?",
+      },
+      tactics: ["authority"],
+      signal: "soft",
+      choices: [
+        { kind: "comply", text: { hi: "नहीं, आज नहीं किया।", en: "No, not today." }, next: "open" },
+        { kind: "question", text: { hi: "आप यह क्यों पूछ रहे हैं?", en: "Why are you asking?" }, next: "open" },
+        { kind: "resist", text: { hi: "यह मुझे फ़ोन पर नहीं बताना है।", en: "I don't want to say that on the phone." }, next: "open" },
+      ],
+    },
     open: {
       id: "open",
       line: {
-        hi: "नमस्ते, मैं नीलगगन ग्रामीण बैंक की कार्ड सुरक्षा टीम से बोल रहा हूँ। आपके कार्ड से अभी चौबीस हज़ार रुपये का भुगतान हो रहा है। क्या यह आप कर रहे हैं?",
-        en: "Hello, I am calling from the card security team at Neelgagan Gramin Bank. A payment of twenty-four thousand rupees is being made from your card right now. Is it you?",
+        hi: "इसलिए पूछ रहा हूँ कि आपके कार्ड पर मोहन ट्रेडर्स का चौबीस हज़ार रुपये का एक भुगतान रुका हुआ है। मैंने उसे अभी रोक रखा है। क्या वह आपका है?",
+        en: "I ask because a payment of twenty-four thousand rupees to Mohan Traders is waiting on your card. I have held it for now. Is it yours?",
       },
       tactics: ["authority", "fear"],
       signal: "soft",
       choices: [
-        { kind: "comply", text: { hi: "नहीं, यह भुगतान मेरा नहीं है। इसे रोकिए।", en: "No, that is not me. Please stop it." }, next: "code" },
+        { kind: "comply", text: { hi: "नहीं, यह भुगतान मेरा नहीं है। इसे रोकिए।", en: "No, that is not me. Please stop it." }, next: "proof" },
         { kind: "question", text: { hi: "आप बैंक से ही हैं, यह कैसे पता चले?", en: "How do I know you are really from the bank?" }, next: "proof" },
         { kind: "resist", text: { hi: "फ़ोन पर मुझे कोई जानकारी नहीं देनी है।", en: "I don't want to share any information on the phone." }, next: "pressure" },
       ],
@@ -26,8 +54,8 @@ export const cardA: Scenario = {
     proof: {
       id: "proof",
       line: {
-        hi: "आपके कार्ड की पूरी जानकारी मेरे सामने स्क्रीन पर खुली है। जितनी देर हम बात करेंगे, उतने में पैसे निकल जाएँगे। मुझे इसे रोकने दीजिए।",
-        en: "Your card is open on my screen right now. While we keep talking, the money will go. Let me stop it for you.",
+        hi: "ठीक है, घबराइए मत। आपका कार्ड मेरी स्क्रीन पर खुला है, मैं यह पैसा जाने नहीं दूँगा। पर रोक कुछ ही मिनट चलती है, इसलिए इसे अभी साथ मिलकर रद्द कर लेते हैं।",
+        en: "All right, don't worry. Your card is open on my screen, and I will not let this money go. But the hold lasts only a few minutes, so let us cancel it together now.",
       },
       tactics: ["authority", "urgency"],
       signal: "clear",

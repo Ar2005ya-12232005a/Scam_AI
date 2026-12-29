@@ -6,13 +6,55 @@ export const arrestB: Scenario = {
   truth: "scam",
   channel: "call",
   caller: { hi: "अनजान नंबर · वीडियो कॉल", en: "Unknown number · Video call" },
-  start: "open",
+  start: "hello",
   steps: {
+    hello: {
+      id: "hello",
+      line: {
+        hi: "नमस्ते, मैं टेलीफ़ोन विभाग से बोल रहा हूँ। आपके नाम के एक मोबाइल नंबर के बारे में बात करनी है। अभी बात हो सकती है?",
+        en: "Hello, I am calling from the telephone department. It is about a mobile number in your name. Is this a good time?",
+      },
+      tactics: [],
+      signal: "none",
+      choices: [
+        { kind: "comply", text: { hi: "जी, बताइए।", en: "Yes, go ahead." }, next: "second" },
+        { kind: "question", text: { hi: "कौन सा नंबर?", en: "Which number?" }, next: "second" },
+        { kind: "resist", text: { hi: "अभी बात करना मुश्किल है।", en: "I can't talk right now." }, next: "second" },
+      ],
+    },
+    second: {
+      id: "second",
+      line: {
+        hi: "हमारे रिकॉर्ड में आपके नाम पर दो नंबर हैं। एक तो यही है। दूसरा पिछले महीने मुंबई में लिया गया था। क्या वह भी आपका है?",
+        en: "Our record shows two numbers in your name. One is this one. The other was bought in Mumbai last month. Is that yours too?",
+      },
+      tactics: ["authority"],
+      signal: "soft",
+      choices: [
+        { kind: "comply", text: { hi: "नहीं, वह मेरा नहीं है।", en: "No, that one is not mine." }, next: "misuse" },
+        { kind: "question", text: { hi: "वह किसने लिया?", en: "Who bought it?" }, next: "misuse" },
+        { kind: "resist", text: { hi: "मुझे इस पर भरोसा नहीं।", en: "I am not sure I believe that." }, next: "misuse" },
+      ],
+    },
+    misuse: {
+      id: "misuse",
+      line: {
+        hi: "तब तो किसी ने आपके काग़ज़ों का इस्तेमाल किया है। चिंता मत कीजिए, यह कई भले लोगों के साथ हो रहा है। मैं देखता हूँ कि उस नंबर पर क्या शिकायत है।",
+        en: "Then somebody has used your papers. Don't worry, this is happening to many good people. Let me see what has been reported on that number.",
+      },
+      tactics: ["authority"],
+      signal: "soft",
+      choices: [
+        { kind: "comply", text: { hi: "जी, देख लीजिए।", en: "Yes, please check." }, next: "open" },
+        { kind: "question", text: { hi: "मेरे काग़ज़ उन्हें कहाँ से मिले?", en: "Where did they get my papers?" }, next: "open" },
+        { kind: "resist", text: { hi: "मुझे खुद दफ़्तर जाकर पूछना है।", en: "I will ask at the office myself." }, next: "open" },
+      ],
+    },
     open: {
       id: "open",
       line: {
-        hi: "यह साइबर अपराध विभाग से कॉल है। आपके नाम पर दर्ज एक SIM कार्ड गंभीर अपराध में इस्तेमाल हुआ है।",
-        en: "This is a call from the Cyber Crime department. A SIM card registered in your name has been used in a serious crime.",
+        hi: "रिपोर्ट मेरे सामने है। वह नंबर एक गंभीर अपराध में इस्तेमाल हुआ है, और साइबर अपराध विभाग ने फ़ाइल में आपका नाम लिख दिया है। आपको यह बताते हुए मुझे दुख हो रहा है।",
+        en: "I have the report here. That number was used in a serious crime, and the Cyber Crime department has put your name on the file. I am sorry to tell you this.",
       },
       tactics: ["authority", "fear"],
       signal: "soft",

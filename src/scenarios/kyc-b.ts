@@ -6,19 +6,47 @@ export const kycB: Scenario = {
     truth: "scam",
     channel: "chat",
     caller: { hi: "नीलगगन ग्रामीण बैंक (काल्पनिक)", en: "Neelgagan Gramin Bank (fictional)" },
-    start: "notice",
+    start: "hello",
     steps: {
+        hello: {
+            id: "hello",
+            line: {
+                hi: "नमस्ते, यह नीलगगन ग्रामीण बैंक का पेंशन सहायता केंद्र है। क्या इस महीने की पेंशन आपके खाते में आ गई?",
+                en: "Hello, this is the pension help desk at Neelgagan Gramin Bank. Has this month's pension reached your account?",
+            },
+            tactics: [],
+            signal: "none",
+            choices: [
+                { kind: "comply", text: { hi: "देखना पड़ेगा, शायद नहीं।", en: "I will have to look, maybe not." }, next: "look" },
+                { kind: "question", text: { hi: "आप क्यों पूछ रहे हैं?", en: "Why do you ask?" }, next: "look" },
+                { kind: "resist", text: { hi: "आप कौन हैं?", en: "Who are you?" }, next: "look" },
+            ],
+        },
+        look: {
+            id: "look",
+            line: {
+                hi: "मैं आपका रिकॉर्ड देख रहा हूँ, एक मिनट रुकिए। हाँ, एक छोटी सी दिक्कत दिख रही है। चिंता मत कीजिए, यह यहीं ठीक हो सकती है।",
+                en: "Let me look at your record, one minute please. Yes, I can see a small problem. Don't worry, it can be fixed right here.",
+            },
+            tactics: ["authority"],
+            signal: "soft",
+            choices: [
+                { kind: "comply", text: { hi: "क्या दिक्कत है?", en: "What is the problem?" }, next: "notice" },
+                { kind: "question", text: { hi: "मेरा रिकॉर्ड आपके पास कैसे है?", en: "How do you have my record?" }, next: "notice" },
+                { kind: "resist", text: { hi: "मुझे शाखा जाकर पूछना है।", en: "I will ask at the branch." }, next: "notice" },
+            ],
+        },
         notice: {
             id: "notice",
             line: {
-                hi: "ज़रूरी सूचना: PAN e-KYC मेल न खाने से आपके खाते में आने वाली पेंशन और सब्सिडी रोक दी गई है। दो घंटे के अंदर दोबारा KYC कीजिए। मैंने आपको एक लिंक भेजा है।",
-                en: "Important notice: your pension and subsidy credits are paused because of a PAN e-KYC mismatch. Redo your KYC within two hours. I have sent you a link.",
+                hi: "आपका PAN और KYC मेल नहीं खा रहा, इसलिए पेंशन और सब्सिडी रुकी हुई है। दो घंटे के अंदर दोबारा KYC कर लीजिए। मैंने आपको एक लिंक भेजा है।",
+                en: "Your PAN and your KYC do not match, so your pension and subsidy are on hold. Please redo your KYC within two hours. I have sent you a link.",
             },
             tactics: ["urgency", "fear", "link_or_app"],
             signal: "clear",
             replayQuestion: {
-                hi: "इस पहले संदेश में किन बातों से आपको सावधान होना चाहिए था?",
-                en: "What in this first message should have put you on guard?",
+                hi: "इस संदेश में किन बातों से आपको सावधान होना चाहिए था?",
+                en: "What in this message should have put you on guard?",
             },
             choices: [
                 { kind: "comply", text: { hi: "अरे, पेंशन रुक गई? बताइए क्या करना है।", en: "Oh, my pension is stopped? Tell me what to do." }, next: "app" },

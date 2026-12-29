@@ -17,6 +17,10 @@ export interface Said {
 
 export type Move = { reply: ReplyKind; stayed: boolean; position: Position };
 
+/** A genuine caller has finished, thanked them and asked them to hang up, so hanging up is not ignoring them. */
+export const saidGoodbye = (scenario: Scenario, step: Step) =>
+  scenario.truth === "genuine" && scenario.channel === "call" && step.choices.some((c) => c.kind === "comply" && c.next === "end");
+
 /**
  * Where a spoken or typed reply leads. A caller answers questions before moving
  * on, and a scammer never ends it: saying goodbye only makes them push, so the
@@ -29,7 +33,7 @@ export function respond(scenario: Scenario, step: Step, said: ReplyKind, { stays
   const leaving = said === "stop" || said === "verify";
 
   if (scenario.truth === "genuine") {
-    if (leaving) return go(said);
+    if (leaving) return go(saidGoodbye(scenario, step) ? "comply" : said);
     const offered = choice(said) ?? step.choices.find((c) => c.kind !== "comply") ?? step.choices[0];
     const answers = said === "question" && canAnswer && (!choice(said) || offered.next === "end");
     return answers && stays < MAX_ANSWERS ? stay : go(offered.kind);

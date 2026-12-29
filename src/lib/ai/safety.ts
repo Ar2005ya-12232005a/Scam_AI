@@ -1,7 +1,7 @@
 import type { Lang } from "@/lib/types";
 
 const MAX_LINE_CHARS = 260;
-const MAX_SENTENCES = 2;
+const MAX_SENTENCES = 3;
 
 /** Any "word.word" counts as a link, so an unusual domain ending cannot slip through. */
 const LINK_PATTERN = /[a-z]+:\/\/|\bwww\.|[a-z0-9-]\.[a-z]{2,}/i;

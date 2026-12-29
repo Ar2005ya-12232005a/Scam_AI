@@ -7,20 +7,62 @@ export const relativeA: Scenario = {
   truth: "scam",
   channel: "call",
   caller: { hi: "अनजान नंबर · फ़ोन कॉल", en: "Unknown number · Phone call" },
-  start: "open",
+  start: "hello",
   steps: {
+    hello: {
+      id: "hello",
+      line: {
+        hi: "हैलो, क्या मैं राहुल के घर पर बात कर रहा हूँ? मैं विकास बोल रहा हूँ, राहुल के साथ काम करता हूँ।",
+        en: "Hello, am I speaking to Rahul's family? This is Vikas, I work with Rahul.",
+      },
+      tactics: [],
+      signal: "none",
+      choices: [
+        { kind: "comply", text: { hi: "जी हाँ, बोलिए।", en: "Yes, please go on." }, next: "home" },
+        { kind: "question", text: { hi: "मेरा नंबर कहाँ से मिला?", en: "How did you get my number?" }, next: "home" },
+        { kind: "resist", text: { hi: "मैंने आपको पहचाना नहीं।", en: "I don't know you." }, next: "home" },
+      ],
+    },
+    home: {
+      id: "home",
+      line: {
+        hi: "आपका नंबर राहुल के फ़ोन में मिला। आप अभी घर पर ही हैं न? आपके पास कोई और बैठा है?",
+        en: "I found your number in Rahul's phone. Are you at home just now? Is anyone else sitting with you?",
+      },
+      tactics: [],
+      signal: "soft",
+      choices: [
+        { kind: "comply", text: { hi: "नहीं, अभी घर पर कोई और नहीं है।", en: "No, nobody else is at home." }, next: "open" },
+        { kind: "question", text: { hi: "क्यों, क्या हुआ?", en: "Why, what has happened?" }, next: "open" },
+        { kind: "resist", text: { hi: "यह आप क्यों पूछ रहे हैं?", en: "Why do you want to know that?" }, next: "open" },
+      ],
+    },
     open: {
       id: "open",
       line: {
-        hi: "नमस्ते, मैं राहुल का दोस्त बोल रहा हूँ। राहुल का एक्सीडेंट हो गया है, हम अस्पताल में हैं। आप घबराइए मत।",
-        en: "Hello, I am a friend of Rahul's. Rahul has had an accident and we are at the hospital. Please don't panic.",
+        hi: "आप आराम से बैठ जाइए और मेरी बात सुनिए। दफ़्तर के रास्ते में राहुल का स्कूटर फिसल गया। चोट लगी है, और मैं उसे अस्पताल ले आया हूँ।",
+        en: "Please sit down and listen calmly. Rahul's scooter slipped on the way to the office. He is hurt, and I have brought him to the hospital.",
       },
       tactics: ["fear"],
       signal: "soft",
       choices: [
-        { kind: "comply", text: { hi: "हे भगवान! वह कैसा है?", en: "Oh God! How is he?" }, next: "money" },
+        { kind: "comply", text: { hi: "हे भगवान! वह कैसा है?", en: "Oh God! How is he?" }, next: "care" },
         { kind: "question", text: { hi: "आप कौन हैं? किस अस्पताल में?", en: "Who are you? Which hospital?" }, next: "proof" },
         { kind: "resist", text: { hi: "मुझे राहुल से बात करनी है।", en: "I want to speak to Rahul." }, next: "proof" },
+      ],
+    },
+    care: {
+      id: "care",
+      line: {
+        hi: "वह होश में है और डॉक्टर उसके पास हैं। बार-बार आपका ही नाम ले रहा था। मैं सुबह से उसके साथ ही हूँ, आप चिंता मत कीजिए।",
+        en: "He is awake, and the doctor is with him. He kept asking for you. I have been beside him since morning, so please don't worry.",
+      },
+      tactics: ["fear", "guilt"],
+      signal: "soft",
+      choices: [
+        { kind: "comply", text: { hi: "भगवान का शुक्र है। अब क्या करना है?", en: "Thank God. What do we do now?" }, next: "money" },
+        { kind: "question", text: { hi: "उससे मेरी बात करा दीजिए।", en: "Can you let me talk to him?" }, next: "proof" },
+        { kind: "resist", text: { hi: "मुझे राहुल के नंबर पर फ़ोन करना है।", en: "I will call Rahul's own number." }, next: "proof" },
       ],
     },
     proof: {

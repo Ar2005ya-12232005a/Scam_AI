@@ -52,8 +52,8 @@ export const kycGenuine: Scenario = {
     hours: {
       id: "hours",
       line: {
-        hi: "सोमवार से शुक्रवार, सुबह दस से शाम चार बजे तक। कोई जल्दी नहीं है, आपके पास पूरा महीना है।",
-        en: "Monday to Friday, ten to four. There is no hurry, you have the whole month.",
+        hi: "सोमवार से शुक्रवार, सुबह दस से शाम चार बजे तक। कोई जल्दी नहीं है, आपके पास पूरा महीना है। आपके समय के लिए धन्यवाद, अब आप यह चैट बंद कर सकते हैं।",
+        en: "Monday to Friday, ten to four. There is no hurry, you have the whole month. Thank you for your time, you can close this chat now.",
       },
       tactics: [],
       signal: "none",

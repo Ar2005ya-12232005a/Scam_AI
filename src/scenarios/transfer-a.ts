@@ -6,13 +6,41 @@ export const transferA: Scenario = {
     truth: "scam",
     channel: "chat",
     caller: { hi: "अनजान नंबर · संदेश", en: "Unknown number · Chat" },
-    start: "open",
+    start: "hello",
     steps: {
+        hello: {
+            id: "hello",
+            line: {
+                hi: "नमस्ते, आपको परेशान करने के लिए माफ़ी चाहता हूँ। मुझसे एक गलती हो गई है, क्या एक मिनट बात हो सकती है?",
+                en: "Hello, I am sorry to trouble you. I have made a mistake. Can we talk for a minute?",
+            },
+            tactics: [],
+            signal: "none",
+            choices: [
+                { kind: "comply", text: { hi: "जी, बताइए।", en: "Yes, go ahead." }, next: "digit" },
+                { kind: "question", text: { hi: "आप कौन हैं?", en: "Who are you?" }, next: "digit" },
+                { kind: "resist", text: { hi: "हमारी तो जान-पहचान नहीं है।", en: "I don't know you." }, next: "digit" },
+            ],
+        },
+        digit: {
+            id: "digit",
+            line: {
+                hi: "मैं अपनी बहन को मम्मी की दवा के पैसे भेज रहा था। नंबर में एक अंक गलत लिख गया, और लगता है कि पैसे आपके पास आ गए।",
+                en: "I was sending my sister money for our mother's medicines. I typed one digit wrong, and I think it went to you.",
+            },
+            tactics: ["guilt"],
+            signal: "soft",
+            choices: [
+                { kind: "comply", text: { hi: "अच्छा, कितने पैसे थे?", en: "Oh, how much was it?" }, next: "open" },
+                { kind: "question", text: { hi: "आपको कैसे पता कि मेरे पास आए?", en: "How do you know it came to me?" }, next: "open" },
+                { kind: "resist", text: { hi: "मेरे पास कोई पैसे नहीं आए।", en: "No money has come to me." }, next: "open" },
+            ],
+        },
         open: {
             id: "open",
             line: {
-                hi: "नमस्ते, गलती से मेरे पाँच हज़ार रुपये आपके खाते में चले गए हैं। मम्मी अस्पताल में हैं, कृपया जल्दी लौटा दीजिए।",
-                en: "Hello, I sent five thousand rupees to your account by mistake. My mother is in hospital, please return it quickly.",
+                hi: "पाँच हज़ार रुपये थे। मम्मी अस्पताल में हैं और मेरे पास बस यही बचा था। कृपया लौटा दीजिए, बड़ी मेहरबानी होगी।",
+                en: "It was five thousand rupees. My mother is in hospital, and that was all I had left. Please return it, I would be so grateful.",
             },
             tactics: ["guilt", "urgency", "money_request"],
             signal: "soft",

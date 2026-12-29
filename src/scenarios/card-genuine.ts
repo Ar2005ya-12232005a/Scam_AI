@@ -98,15 +98,15 @@ export const cardGenuine: Scenario = {
         mine: {
             id: "mine",
             line: {
-                hi: "अच्छा, तो कुछ करने की ज़रूरत नहीं है। पुष्टि के लिए धन्यवाद।",
-                en: "Good, then there is nothing you need to do. Thank you for confirming.",
+                hi: "अच्छा, तो भुगतान आपका ही है। पुष्टि करने के लिए बहुत धन्यवाद। बस इतना ही काम था, अब आप फ़ोन रख दीजिए। आपका दिन शुभ हो।",
+                en: "Good, so the payment is yours. Thank you for confirming. That was all, so please hang up now. Have a good day.",
             },
             tactics: [],
             signal: "none",
             choices: [
-                { kind: "comply", text: { hi: "ठीक है, धन्यवाद।", en: "All right, thank you." }, next: "close" },
+                { kind: "comply", text: { hi: "ठीक है, धन्यवाद।", en: "All right, thank you." }, next: "end" },
                 { kind: "question", text: { hi: "आगे कोई अनजान भुगतान दिखे तो क्या करें?", en: "What if I see an unknown payment in future?" }, next: "verify" },
-                { kind: "resist", text: { hi: "फिर भी मुझे ऐप में एक बार खुद देखना है।", en: "I still want to check the app myself." }, next: "close" },
+                { kind: "resist", text: { hi: "फिर भी मुझे ऐप में एक बार खुद देखना है।", en: "I still want to check the app myself." }, next: "end" },
             ],
         },
         notMine: {
@@ -140,8 +140,8 @@ export const cardGenuine: Scenario = {
         close: {
             id: "close",
             line: {
-                hi: "इस कॉल पर और कुछ बताने की ज़रूरत नहीं है। याद रखिए, ओटीपी और पिन किसी को न बताएँ, बैंक के नाम से फ़ोन करने वाले को भी नहीं। आपका दिन शुभ हो।",
-                en: "You don't need to tell us anything more. Remember, never share your OTP or PIN with anyone, not even a caller using the bank's name. Have a good day.",
+                hi: "आपके समय के लिए धन्यवाद, बस इतना ही काम था। अब आप फ़ोन रख दीजिए। और याद रखिए, ओटीपी और पिन किसी को न बताएँ। आपका दिन शुभ हो।",
+                en: "Thank you for your time, that was all. Please hang up now. And remember, never share your OTP or PIN with anyone. Have a good day.",
             },
             tactics: [],
             signal: "none",

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { answerQuestion, outcomeFacts } from "@/lib/ai/helper";
+import { spokenSchema } from "@/lib/ai/spoken";
 import { passFor } from "@/lib/ai/voice";
 import { findSecret } from "@/lib/secrets";
 import { getScenario } from "@/scenarios";
@@ -9,7 +10,8 @@ const requestSchema = z.object({
   scenarioId: z.string().max(40),
   lang: z.enum(["hi", "en"]),
   outcome: z.enum(Object.keys(outcomeFacts) as [keyof typeof outcomeFacts, ...(keyof typeof outcomeFacts)[]]),
-  stepIds: z.array(z.string().max(40)).max(30),
+  stepIds: z.array(z.string().max(40)).max(80),
+  messages: spokenSchema.default([]),
   earlier: z.array(z.object({ question: text, answer: text })).max(2),
   question: text,
 });
