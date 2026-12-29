@@ -64,4 +64,9 @@ describe.each(scenarios.map((s) => [s.id, s] as const))("%s", (_id, scenario) =>
       expect(step.tactics.length, id).toBeGreaterThan(0);
     }
   });
+
+  it("branches at two or more steps", () => {
+    const branching = steps.filter(([, s]) => new Set(s.choices.map((c) => c.next)).size > 1);
+    expect(branching.length).toBeGreaterThanOrEqual(2);
+  });
 });
