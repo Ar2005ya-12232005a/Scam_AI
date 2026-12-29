@@ -10,17 +10,10 @@ interface Props {
   onNext: () => void;
 }
 
-export function CompassScreen({ history, lang, onNext }: Props) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, []);
+export function TrustDial({ history, lang }: Pick<Props, "history" | "lang">) {
   const position = trustPosition(history);
   const recent = position < 0 ? "blind" : position > 0 ? "no_trust" : "calibrated";
-  const last = history.at(-1);
-  const tactic = weakestTactic(history);
-  const tip = tactic ? tips[tactic] : last?.trust === "no_trust" ? strings.ignored : strings.steady;
   return (
-    <section className="sv-review">
-      <h1 tabIndex={-1} ref={heading}>{strings.compass[lang]}</h1>
       <figure className="sv-dial">
         <svg viewBox="0 0 300 154" aria-hidden="true">
           <path d="M20 144 A130 130 0 0 1 280 144" fill="none" stroke="#c6bca8" strokeWidth="17" />
@@ -41,6 +34,19 @@ export function CompassScreen({ history, lang, onNext }: Props) {
         </div>
         <figcaption>{strings.recent[lang]} <strong>{strings[recent][lang]}</strong></figcaption>
       </figure>
+  );
+}
+
+export function CompassScreen({ history, lang, onNext }: Props) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
+  const last = history.at(-1);
+  const tactic = weakestTactic(history);
+  const tip = tactic ? tips[tactic] : last?.trust === "no_trust" ? strings.ignored : strings.steady;
+  return (
+    <section className="sv-review">
+      <h1 tabIndex={-1} ref={heading}>{strings.compass[lang]}</h1>
+      <TrustDial history={history} lang={lang} />
       {last && <p className="sv-last">{strings.current[lang]} <strong>{strings[last.trust][lang]}</strong></p>}
       <div><h2>{strings.focus[lang]}</h2><p>{tip[lang]}</p></div>
       <button onClick={onNext}>{strings.again[lang]}</button>

@@ -6,6 +6,7 @@ import { saveResult } from "@/lib/family";
 import { addResult, loadHistory } from "@/lib/progress";
 import type { Lang, PathEntry, RoundResult, Scenario } from "@/lib/types";
 import { scenarios } from "@/scenarios";
+import { CallScreen } from "./CallScreen";
 import { ChatScreen, type Message } from "./ChatScreen";
 import { CompassScreen } from "./CompassScreen";
 import { ReplayScreen } from "./ReplayScreen";
@@ -36,7 +37,15 @@ export function PracticeApp({ initialLang = "hi" }: { initialLang?: Lang }) {
   return (
     <main lang={lang} className={screen.name === "play" ? "practice-play" : "mx-auto flex min-h-dvh max-w-lg flex-col gap-4 p-4"}>
       {screen.name === "start" && <StartScreen lang={lang} onLang={setLang} onStart={startRound} />}
-      {screen.name === "play" && (
+      {screen.name === "play" && screen.scenario.channel === "call" && (
+        <CallScreen
+          scenario={screen.scenario}
+          lang={lang}
+          onCancel={() => setScreen({ name: "start" })}
+          onEnd={(path, messages) => finishRound(screen.scenario, path, messages)}
+        />
+      )}
+      {screen.name === "play" && screen.scenario.channel !== "call" && (
         <ChatScreen
           scenario={screen.scenario}
           lang={lang}
