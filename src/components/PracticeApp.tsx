@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { pickNextScenario, scoreLeak, scoreRound } from "@/lib/engine";
 import { hasAccepted, saveResult } from "@/lib/family";
 import { defaultPlan, savedPlan, savePlan, scenariosFor, type Plan } from "@/lib/plan";
@@ -44,7 +44,7 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
   const [trying, setTrying] = useState<Plan | null>(null);
   const [privateSession, setPrivateSession] = useState(false);
   const [syncFailed, setSyncFailed] = useState(false);
-  const historyRef = useRef<RoundResult[] | null>(null);
+  const [sessionHistory, setSessionHistory] = useState<RoundResult[] | null>(null);
   const sharing = useIsSharing();
   const ready = useIsReady();
   const asking = invite !== null && !privateSession && !hasAccepted(invite.token);
@@ -64,17 +64,18 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
     }
     setDeclined(null);
     // Keep this run intact even if storage fills up or another tab plays a round.
-    historyRef.current ??= loadHistory().filter((r) => r && typeof r.scenarioId === "string" &&
+    const history = sessionHistory ?? loadHistory().filter((r) => r && typeof r.scenarioId === "string" &&
       Array.isArray(r.seen) && Array.isArray(r.missed) &&
       r.seen.every((t) => typeof t === "string" && Object.hasOwn(tips, t)) &&
       ["blind", "calibrated", "no_trust"].includes(r.trust));
-    setScreen({ name: "play", scenario: pickNextScenario(historyRef.current, options) });
+    setSessionHistory(history);
+    setScreen({ name: "play", scenario: pickNextScenario(history, options) });
   }
 
   function keep(scenario: Scenario, messages: Message[], result: RoundResult): Finished {
     addResult(result);
-    const history = [...(historyRef.current ?? []), result];
-    historyRef.current = history;
+    const history = [...(sessionHistory ?? []), result];
+    setSessionHistory(history);
     setDone((n) => n + 1);
     // Sharing is optional, so a failure here must never interrupt practice.
     if (canShare && canShareRound(invite?.token, localOnly)) {
@@ -109,7 +110,7 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
             setTrying(null);
             setDeclined(null);
             setDone(0);
-            historyRef.current = null;
+            setSessionHistory(null);
             window.scrollTo(0, 0);
           } : undefined}
           onStart={() => {
@@ -145,7 +146,7 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
       {screen.name === "finish" && (
         <FinishScreen results={screen.history.slice(-done)} lang={lang} shared={canShare && !syncFailed}
           onMore={() => {
-            historyRef.current = null;
+            setSessionHistory(null);
             setSyncFailed(false);
             setDone(0);
             setTrying(null);

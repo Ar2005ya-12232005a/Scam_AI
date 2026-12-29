@@ -58,7 +58,8 @@ export function listen(lang: Lang, { onHearing, onText, onFail }: Handlers): () 
     heard = Array.from(event.results, (result) => result[0].transcript).join(" ").trim();
     onHearing?.(heard);
   };
-  session.onerror = (event) => { error = event.error; heard = ""; finish(); };
+  // Words heard before an error still count as their reply.
+  session.onerror = (event) => { error = event.error; finish(); };
   session.onend = finish;
   const cancel = () => {
     finished = true;
@@ -67,8 +68,9 @@ export function listen(lang: Lang, { onHearing, onText, onFail }: Handlers): () 
   };
   try {
     timer = window.setTimeout(() => {
+      error = "timeout";
+      finish();
       cancel();
-      onFail("blocked");
     }, 45000);
     session.start();
   } catch {

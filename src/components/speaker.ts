@@ -120,6 +120,7 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
       const voice = matching.find((v) => /[-_]in$/i.test(v.lang)) ?? matching[0];
       // Short pieces: some browsers cut long speech off after about 15 seconds.
       const pieces = text.match(/[^.!?।]+[.!?।]*/g) ?? [text];
+      let started = false;
       let finished = false;
       let timer = 0;
       const done = (ok: boolean) => {
@@ -134,11 +135,12 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
         const speech = new SpeechSynthesisUtterance(piece);
         speech.lang = lang === "hi" ? "hi-IN" : "en-IN";
         if (voice) speech.voice = voice;
+        speech.onstart = () => { started = true; };
         speech.onend = next;
         speech.onerror = () => done(false);
         window.clearTimeout(timer);
         // Some browsers never report the end, and that must not freeze the call.
-        timer = window.setTimeout(() => { done(false); synth.cancel(); }, 4000 + piece.length * 130);
+        timer = window.setTimeout(() => { done(started); synth.cancel(); }, 4000 + piece.length * 130);
         synth.speak(speech);
       };
       cancel = () => done(false);
