@@ -14,7 +14,6 @@ import { CompassScreen } from "./CompassScreen";
 import type { Message, RoundProps } from "./contact";
 import { FinishScreen } from "./FinishScreen";
 import { useInvite, useIsReady, useIsSharing } from "./invite";
-import { InviteScreen } from "./InviteScreen";
 import { ReplayScreen } from "./ReplayScreen";
 import { SecretScreen } from "./SecretScreen";
 import { SetupScreen } from "./SetupScreen";
@@ -76,20 +75,22 @@ export function PracticeApp({ initialLang = "en" }: { initialLang?: Lang }) {
 
   return (
     <main lang={lang} className={screen.name === "play" ? "practice-play" : "mx-auto flex min-h-dvh max-w-lg flex-col gap-4 p-4"}>
-      {ready && screen.name === "start" && (asking ? (
-        <InviteScreen key={invite.token} token={invite.token} lang={lang} onLang={setLang}
-          onDone={() => {
-            savePlan(plan);
-            setAnswered(invite.token);
-          }} />
-      ) : settingUp ? (
+      {ready && screen.name === "start" && (settingUp ? (
         <SetupScreen lang={lang} onLang={setLang} onTry={(chosen, theirs) => {
           setTrying(chosen);
           setLang(theirs);
           window.scrollTo(0, 0);
         }} />
       ) : (
-        <StartScreen lang={lang} done={done} rounds={plan.rounds} onLang={setLang} onStart={startRound} />
+        <StartScreen key={invite?.token} lang={lang} done={done} rounds={plan.rounds} onLang={setLang}
+          invite={asking ? invite.token : null}
+          onStart={() => {
+            if (asking) {
+              savePlan(plan);
+              setAnswered(invite.token);
+            }
+            startRound();
+          }} />
       ))}
       {screen.name === "play" && screen.scenario.channel === "call" && (
         <CallScreen key={done} {...round(screen.scenario)}
