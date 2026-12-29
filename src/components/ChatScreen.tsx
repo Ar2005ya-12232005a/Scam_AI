@@ -67,6 +67,7 @@ export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
   async function send(text: string, understood?: Answer) {
     if (busy) return;
     live.current.stopListening();
+    setDictating(false);
     setSheet(null);
     setTyped("");
     const secret = findSecret(text, step.tactics.includes("data_request"));
@@ -101,7 +102,7 @@ export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (typed.trim()) void send(typed.trim());
+    if (!dictating && typed.trim()) void send(typed.trim());
   }
 
   function dictate() {

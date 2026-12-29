@@ -12,10 +12,11 @@ interface Props {
   lang: Lang;
   done: number;
   rounds: number;
+  shared?: boolean;
   onNext: () => void;
 }
 
-export function CompassScreen({ history, lang, done, rounds, onNext }: Props) {
+export function CompassScreen({ history, lang, done, rounds, onNext, shared }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   const sharing = useIsSharing();
@@ -37,7 +38,7 @@ export function CompassScreen({ history, lang, done, rounds, onNext }: Props) {
       </div>
       <button className="primary" onClick={onNext}>{strings[done < rounds ? "again" : "finishUp"][lang]}</button>
       <p className="count">{strings.doneOf[lang].replace("{n}", String(done)).replace("{all}", String(rounds))}</p>
-      {sharing && <p className="help"><Icon name="family" />{strings.sharingNote[lang]}</p>}
+      {(shared ?? sharing) && <p className="help"><Icon name="family" />{strings.sharingNote[lang]}</p>}
       <Progress history={history} lang={lang} />
       <p className="help"><Icon name="phone" />{strings.help[lang]}</p>
     </section>

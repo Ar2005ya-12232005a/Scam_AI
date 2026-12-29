@@ -15,9 +15,9 @@ export function Progress({ history, lang, title }: { history: RoundResult[]; lan
     <section className="card progress">
       <h2>{title ?? strings.progress[lang]}</h2>
       <div className="marks" aria-hidden="true">
-        {Array.from({ length: SHOWN }, (_, i) => (
-          <span key={i} className={recent[i] ? (recent[i].trust === "calibrated" ? "good" : "learn") : undefined}>
-            {recent[i] && <Icon name={recent[i].trust === "calibrated" ? "check" : "retry"} />}
+        {recent.map((round, i) => (
+          <span key={i} className={round.trust === "calibrated" ? "good" : "learn"}>
+            <Icon name={round.trust === "calibrated" ? "check" : "retry"} />
           </span>
         ))}
       </div>

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { isSharing } from "@/lib/family";
+import { hasAccepted, isSharing } from "@/lib/family";
 import { readPlan, writePlan, type Plan } from "@/lib/plan";
 import type { Lang } from "@/lib/types";
 
@@ -21,8 +21,17 @@ export function useInvite(): { token: string; plan: Plan | null } | null {
   return token && /^[A-Za-z0-9]{6,64}$/.test(token) ? { token, plan: readPlan(params.get("plan")) } : null;
 }
 
+export function canShareRound(token: string | undefined, privateSession: boolean) {
+  return !privateSession && (token ? hasAccepted(token) : isSharing());
+}
+
+function onStorage(changed: () => void) {
+  window.addEventListener("storage", changed);
+  return () => window.removeEventListener("storage", changed);
+}
+
 const never = () => () => {};
 /** Whether this phone shares its rounds. Read again on every render. */
-export const useIsSharing = () => useSyncExternalStore(never, isSharing, () => false);
+export const useIsSharing = () => useSyncExternalStore(onStorage, isSharing, () => false);
 /** False on the server and for the first moment, so the wrong first screen never flashes. */
 export const useIsReady = () => useSyncExternalStore(never, () => true, () => false);

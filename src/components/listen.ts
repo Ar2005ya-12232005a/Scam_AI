@@ -33,18 +33,23 @@ export function listen(lang: Lang, { onHearing, onText, onFail }: Handlers): () 
   let finished = false;
   let heard = "";
   let error = "";
+  let timer = 0;
   const finish = () => {
     if (finished) return;
     finished = true;
+    window.clearTimeout(timer);
     if (heard) onText(heard);
     else onFail(error === "" || error === "no-speech" || error === "aborted" ? "silence" : "blocked");
   };
-  if (!Recogniser) {
+  let session: Recognition;
+  try {
+    if (!Recogniser) throw new Error("missing");
+    session = new Recogniser();
+  } catch {
     error = "missing";
     window.setTimeout(finish);
     return () => { finished = true; };
   }
-  const session = new Recogniser();
   session.lang = lang === "hi" ? "hi-IN" : "en-IN";
   session.interimResults = true;
   session.continuous = false;
@@ -53,16 +58,24 @@ export function listen(lang: Lang, { onHearing, onText, onFail }: Handlers): () 
     heard = Array.from(event.results, (result) => result[0].transcript).join(" ").trim();
     onHearing?.(heard);
   };
-  session.onerror = (event) => { error = event.error; };
+  // Words heard before an error still count as their reply.
+  session.onerror = (event) => { error = event.error; finish(); };
   session.onend = finish;
+  const cancel = () => {
+    finished = true;
+    window.clearTimeout(timer);
+    try { session.abort(); } catch { /* Already closed by the browser. */ }
+  };
   try {
+    timer = window.setTimeout(() => {
+      error = "timeout";
+      finish();
+      cancel();
+    }, 45000);
     session.start();
   } catch {
     error = "failed";
     window.setTimeout(finish);
   }
-  return () => {
-    finished = true;
-    session.abort();
-  };
+  return cancel;
 }

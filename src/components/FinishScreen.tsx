@@ -6,7 +6,7 @@ import { Rounds } from "./Rounds";
 import { strings } from "./strings";
 
 /** The end of the practice the child set up. */
-export function FinishScreen({ results, lang, onMore }: { results: RoundResult[]; lang: Lang; onMore: () => void }) {
+export function FinishScreen({ results, lang, onMore, shared }: { results: RoundResult[]; lang: Lang; onMore: () => void; shared?: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const sharing = useIsSharing();
   useEffect(() => { heading.current?.focus(); }, []);
@@ -15,7 +15,7 @@ export function FinishScreen({ results, lang, onMore }: { results: RoundResult[]
       <div className="hero good">
         <Icon name="check" />
         <h1 tabIndex={-1} ref={heading}>{strings.finished[lang]}</h1>
-        <p>{strings[sharing ? "finishedShared" : "finishedBody"][lang]}</p>
+        <p>{strings[(shared ?? sharing) ? "finishedShared" : "finishedBody"][lang]}</p>
       </div>
       <Rounds results={results} lang={lang} />
       <div className="card tip">

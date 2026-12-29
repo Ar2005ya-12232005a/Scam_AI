@@ -26,6 +26,7 @@ export interface Speaker {
   /** Resolves when the line is over. "silent" means nothing could be heard. */
   play(sound: Sound): Promise<"spoken" | "silent" | "stopped">;
   stop(): void;
+  dispose?(): void;
 }
 
 /**
@@ -35,6 +36,8 @@ export interface Speaker {
 export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
   const player = new Audio();
   const files = new Map<string, Promise<string | null>>();
+  const urls = new Set<string>();
+  let disposed = false;
   const voice = voices[Math.floor(Math.random() * voices.length)];
   const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
   /** Decided on the first line. It only ever steps down, when a voice stops working. */
@@ -47,7 +50,14 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
 
   function load(url: string, init?: RequestInit): Promise<string | null> {
     return fetch(url, init)
-      .then(async (response) => (response.ok ? URL.createObjectURL(await response.blob()) : null))
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const blob = await response.blob();
+        if (disposed) return null;
+        const url = URL.createObjectURL(blob);
+        urls.add(url);
+        return url;
+      })
       .catch(() => null);
   }
 
@@ -83,11 +93,20 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
 
   function playFile(url: string): Promise<boolean> {
     return new Promise((resolve) => {
-      player.onended = () => resolve(true);
-      player.onerror = () => resolve(false);
-      cancel = () => resolve(false);
+      let settled = false;
+      const done = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        player.onended = player.onerror = null;
+        resolve(ok);
+      };
+      const timer = window.setTimeout(() => { player.pause(); done(false); }, 45000);
+      player.onended = () => done(true);
+      player.onerror = () => done(false);
+      cancel = () => done(false);
       player.src = url;
-      player.play().catch(() => resolve(false));
+      player.play().catch(() => done(false));
     });
   }
 
@@ -102,12 +121,15 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
       // Short pieces: some browsers cut long speech off after about 15 seconds.
       const pieces = text.match(/[^.!?।]+[.!?।]*/g) ?? [text];
       let started = false;
+      let finished = false;
       let timer = 0;
       const done = (ok: boolean) => {
+        finished = true;
         window.clearTimeout(timer);
         resolve(ok);
       };
       const next = () => {
+        if (finished) return;
         const piece = pieces.shift()?.trim();
         if (!piece) return done(true);
         const speech = new SpeechSynthesisUtterance(piece);
@@ -118,7 +140,7 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
         speech.onerror = () => done(false);
         window.clearTimeout(timer);
         // Some browsers never report the end, and that must not freeze the call.
-        timer = window.setTimeout(() => { synth.cancel(); done(started); }, 4000 + piece.length * 130);
+        timer = window.setTimeout(() => { done(started); synth.cancel(); }, 4000 + piece.length * 130);
         synth.speak(speech);
       };
       cancel = () => done(false);
@@ -129,13 +151,20 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
   function stop() {
     turn += 1;
     player.pause();
-    synth?.cancel();
     cancel?.();
     cancel = null;
+    synth?.cancel();
   }
 
   return {
     stop,
+    dispose() {
+      disposed = true;
+      stop();
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+      files.clear();
+    },
     unlock() {
       player.src = SILENCE;
       player.play().catch(() => {});
