@@ -14,7 +14,7 @@ import { StartScreen } from "./StartScreen";
 type Screen =
   | { name: "start" }
   | { name: "play"; scenario: Scenario }
-  | { name: "replay"; scenario: Scenario; result: RoundResult; messages: Message[] }
+  | { name: "replay"; scenario: Scenario; result: RoundResult; messages: Message[]; history: RoundResult[] }
   | { name: "compass"; history: RoundResult[] };
 
 export function PracticeApp({ initialLang = "hi" }: { initialLang?: Lang }) {
@@ -27,10 +27,10 @@ export function PracticeApp({ initialLang = "hi" }: { initialLang?: Lang }) {
 
   function finishRound(scenario: Scenario, path: PathEntry[], messages: Message[]) {
     const result = scoreRound(scenario, path, lang, new Date().toISOString());
-    addResult(result);
+    const history = addResult(result);
     // Sharing is optional, so a failure here must never interrupt practice.
     saveResult(result).catch(() => {});
-    setScreen({ name: "replay", scenario, result, messages });
+    setScreen({ name: "replay", scenario, result, messages, history });
   }
 
   return (
@@ -47,7 +47,7 @@ export function PracticeApp({ initialLang = "hi" }: { initialLang?: Lang }) {
         <ReplayScreen
           {...screen}
           lang={lang}
-          onNext={() => setScreen({ name: "compass", history: loadHistory() })}
+          onNext={() => setScreen({ name: "compass", history: screen.history })}
         />
       )}
       {screen.name === "compass" && <CompassScreen history={screen.history} lang={lang} onNext={startRound} />}

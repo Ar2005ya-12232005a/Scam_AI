@@ -116,3 +116,32 @@ body {
   .sv-chat footer { grid-template-columns: 1fr 1fr; padding-block: 6px; }
   .sv-chat footer button { padding: 4px 8px; line-height: 1.2; }
 }
+
+/* Round review and trust compass */
+.sv-review { display: grid; gap: 16px; padding-block: 10px 24px; font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+.sv-review h1 { font-size: clamp(30px, 7vw, 40px); font-weight: 800; line-height: 1.2; }
+.sv-review h2 { font-size: 22px; line-height: 1.35; font-weight: 700; }
+.sv-review [tabindex="-1"]:focus { outline: none; }
+.sv-review :is(button,a,ol):focus-visible { outline: 3px solid #135888; outline-offset: 3px; }
+.sv-caption { color: #514e46; font-weight: 600; margin-bottom: -10px; }
+.sv-thread { position: relative; overflow-y: auto; max-height: 36dvh; padding: 6px 0; }
+.sv-thread li { width: fit-content; max-width: 91%; background: white; padding: 10px 14px; border-radius: 4px 18px 18px; }
+.sv-thread li + li { margin-top: 10px; }
+.sv-thread .user { margin-left: auto; background: #1f1f1d; color: white; border-radius: 18px 4px 18px 18px; }
+.sv-thread .flagged { border: 3px solid #b00000; }
+.sv-thread strong { display: block; color: #b00000; }
+.sv-review aside { border-left: 3px dashed #726d61; padding-left: 14px; }
+.sv-review aside p { color: #514e46; }
+.sv-review blockquote { margin-top: 10px; }
+.sv-review :is(button,a) { min-height: 52px; display: grid; place-items: center; font-weight: 650; border-radius: 14px; cursor: pointer; }
+.sv-review button { background: #1f1f1d; color: white; padding: 12px 16px; }
+.sv-review a { border: 2px solid currentColor; }
+.sv-dial svg { width: min(100%, 320px); margin: auto; }
+.sv-scale { margin: 6px auto 16px; display: grid; grid-template-columns: 1fr 1.45fr 1fr; max-width: 360px; line-height: 1.25; text-align: center; }
+.sv-scale span:nth-child(2) { font-weight: 700; color: #26594e; }
+.sv-dial figcaption, .sv-last { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.sv-last { border-block: 1px solid #bcb5a6; padding-block: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sv-needle { transform-origin: 150px 144px; animation: sv-settle .55s ease-out; }
+}
+@keyframes sv-settle { from { transform: scaleY(.1); } }
