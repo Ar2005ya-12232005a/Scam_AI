@@ -6,7 +6,7 @@ import type { Lang } from "@/lib/types";
 import { scenarios } from "@/scenarios";
 import { Header } from "./Header";
 import { Icon } from "./icons";
-import { Illustration } from "./Illustration";
+import styles from "./Landing.module.css";
 import { inviteLink } from "./invite";
 import { strings } from "./strings";
 
@@ -36,6 +36,8 @@ function Choose<T extends string | number>({ title, value, options, onChange }: 
 
 /** Child: decide what the parent will practise, then send them a link. */
 export function SetupScreen({ lang, onLang, onTry }: Props) {
+  const [configure, setConfigure] = useState(false);
+  const hi = lang === "hi";
   const [plan, setPlan] = useState<Plan>(defaultPlan);
   const [theirs, setTheirs] = useState<Lang>(lang);
   const [token, setToken] = useState("");
@@ -66,10 +68,59 @@ export function SetupScreen({ lang, onLang, onTry }: Props) {
     }
   }
 
-  return (
-    <section className="page start">
+  const tryCall = () => onTry({ ...defaultPlan, channel: "call", rounds: 3 }, lang);
+  const results = <Link className="quiet" href={`/family?lang=${lang}`}><Icon name="family" />{strings.seeResults[lang]}</Link>;
+
+  if (!configure) return (
+    <section className={`page ${styles.home}`}>
       <Header lang={lang} onLang={onLang} />
-      <Illustration />
+      <div className={styles.hero}>
+        <div className={styles.copy}>
+          <h1>{hi ? "अगर आज आपके माता-पिता को " : "What if your parents got a "}<em>{hi ? "फ़र्ज़ी कॉल" : "scam call"}</em>{hi ? " आए तो?" : " today?"}</h1>
+          <p>{hi ? "सुरक्षित माहौल में कॉल और मैसेज का अभ्यास करें। हर बार जानें कि किन बातों पर ध्यान देना चाहिए।" : "Practise with lifelike calls and messages in a safe setting. After each round, see which clues to look for."}</p>
+        </div>
+        <div className={styles.actions}>
+          <button className="primary" onClick={tryCall}>
+            <Icon name="phone" />{hi ? "कॉल का अभ्यास करें" : "Try a practice call"}
+          </button>
+          <button className="secondary" onClick={() => { setTheirs(lang); setConfigure(true); window.scrollTo(0, 0); }}>
+            <Icon name="family" />{hi ? "माता-पिता के लिए अभ्यास बनाएँ" : "Set up practice for my parents"}
+          </button>
+          {results}
+        </div>
+        {/* A picture, but its buttons look real, so tapping it starts the call too. */}
+        <div className={styles.scene} aria-hidden="true" onClick={tryCall}>
+          <div className={styles.phone}>
+            <div className={styles.avatar}><Icon name="person" /></div>
+            <div className={styles.caller}>
+              <strong>{hi ? "अनजान नंबर" : "Unknown number"}</strong>
+              {hi ? "अभ्यास कॉल" : "Practice call"}
+            </div>
+            <div className={styles.controls}>
+              <span><Icon name="hangup" />{strings.decline[lang]}</span>
+              <span><Icon name="phone" />{strings.answer[lang]}</span>
+            </div>
+          </div>
+          <svg className={styles.details} viewBox="0 0 500 520" fill="none" strokeLinecap="round">
+            <path d="M87 99l-22-16m35-1-8-23m-14 61-25-3" stroke="#d88222" strokeWidth="7"/>
+            <path d="M394 144h62q21 0 21 21v26q0 21-21 21h-39l-24 17 2-17q-22 0-22-21v-26q0-21 21-21" fill="white"/>
+            {[402,425,448].map(x => <circle key={x} cx={x} cy="178" r="6" fill="#107552"/>)}
+            <path d="M101 324l48 18v35q0 37-48 60-48-23-48-60v-35z" fill="#107552" stroke="#fff" strokeWidth="7" strokeLinejoin="round"/>
+            <path d="M80 374l14 14 28-32" stroke="white" strokeWidth="10"/>
+            <circle cx="425" cy="369" r="10" fill="#83c6a0"/>
+            <circle cx="50" cy="252" r="7" fill="#ee9641"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+  );
+
+  return (
+    <section className={`page start ${styles.setup}`}>
+      <Header lang={lang} onLang={onLang} />
+      <button className="quiet" onClick={() => { setConfigure(false); window.scrollTo(0, 0); }}>
+        <Icon name="back" />{hi ? "वापस" : "Back"}
+      </button>
       <h1>{strings.setupTitle[lang]}</h1>
       <p className="lead">{strings.setupLead[lang]}</p>
       <div className="card">
@@ -97,7 +148,7 @@ export function SetupScreen({ lang, onLang, onTry }: Props) {
         )}
         <p className="status" role="status">{notice}</p>
       </div>
-      <Link className="secondary" href={`/family?lang=${lang}`}><Icon name="family" />{strings.seeResults[lang]}</Link>
+      {results}
       <button className="quiet" onClick={() => onTry(plan, theirs)}>{strings.tryIt[lang]}</button>
     </section>
   );

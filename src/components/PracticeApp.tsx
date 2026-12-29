@@ -16,6 +16,7 @@ import { FinishScreen } from "./FinishScreen";
 import { useInvite, useIsReady, useIsSharing } from "./invite";
 import { ReplayScreen } from "./ReplayScreen";
 import { SecretScreen } from "./SecretScreen";
+import styles from "./Landing.module.css";
 import { SetupScreen } from "./SetupScreen";
 import { StartScreen } from "./StartScreen";
 
@@ -74,7 +75,8 @@ export function PracticeApp({ initialLang = "en" }: { initialLang?: Lang }) {
   });
 
   return (
-    <main lang={lang} className={screen.name === "play" ? "practice-play" : "mx-auto flex min-h-dvh max-w-lg flex-col gap-4 p-4"}>
+    <main lang={lang} className={screen.name === "play" ? "practice-play" :
+      settingUp && screen.name === "start" ? styles.shell : "mx-auto flex min-h-dvh max-w-lg flex-col gap-4 p-4"}>
       {ready && screen.name === "start" && (settingUp ? (
         <SetupScreen lang={lang} onLang={setLang} onTry={(chosen, theirs) => {
           setTrying(chosen);
