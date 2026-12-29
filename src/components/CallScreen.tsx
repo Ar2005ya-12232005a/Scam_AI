@@ -6,6 +6,7 @@ import { contactName, hidden, type Message, type RoundProps } from "./contact";
 import { Icon } from "./icons";
 import { canListen, listen } from "./listen";
 import { answerTo } from "./reply";
+import { helperUrl, says } from "./explain";
 import { askForMicrophone } from "./recorder";
 import { startRinging } from "./ringtone";
 import { Sheet } from "./Sheet";
@@ -210,6 +211,8 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     navigator.vibrate?.(60);
     setHelping(false);
     setPhase("over");
+    const question = says("choose");
+    void now.speaker?.play({ text: question.text[lang], url: helperUrl(question.id, lang) });
   }
 
   function afterCall(kind: "stop" | "verify") {
@@ -276,8 +279,8 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
       )}
       {phase === "over" && !helping && (
         <Sheet title={strings.afterCall[lang]} onClose={() => {}}>
-          <button onClick={() => afterCall("verify")}>{strings.verify[lang]}</button>
-          <button onClick={() => afterCall("stop")}>{strings.stop[lang]}</button>
+          <button className="wa-big" onClick={() => afterCall("verify")}>{strings.verify[lang]}</button>
+          <button className="wa-big" onClick={() => afterCall("stop")}>{strings.stop[lang]}</button>
         </Sheet>
       )}
     </section>

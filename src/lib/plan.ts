@@ -8,7 +8,7 @@ export interface Plan {
 }
 
 export const ROUNDS = [3, 5, 8];
-export const defaultPlan: Plan = { channel: "both", kind: "mix", rounds: 5 };
+export const defaultPlan: Plan = { channel: "both", kind: "mix", rounds: 3 };
 
 const KEY = "scam-vaccine:plan";
 
