@@ -102,3 +102,54 @@ describe("with Supabase settings", () => {
     expect(family.isSharing()).toBe(false);
   });
 });
+
+describe("the child's report", () => {
+  const KEY = "a".repeat(32);
+  const signedIn = () => auth.getSession.mockResolvedValue({ data: { session: { user: { id: "me" } } }, error: null });
+
+  it("asks for nothing when this browser never sent a link", async () => {
+    expect((await family.getFamilyReport()).status).toBe("none");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("remembers a private link that works, and forgets one that does not", async () => {
+    rpc.mockResolvedValueOnce({ data: { status: "waiting", at: "soon" }, error: null });
+    expect(await family.getFamilyReport(KEY)).toMatchObject({ status: "waiting", total: 0, results: [] });
+    expect(family.savedReportKey()).toBe(KEY);
+    rpc.mockResolvedValueOnce({ data: { status: "invalid" }, error: null });
+    expect((await family.getFamilyReport()).status).toBe("invalid");
+    expect(rpc).toHaveBeenLastCalledWith("family_report", { report_key: KEY });
+    expect(family.savedReportKey()).toBeNull();
+  });
+
+  it("drops someone else's link when this phone sends an invite of its own, but keeps its own", async () => {
+    signedIn();
+    const invite = () => rpc.mockReturnValueOnce({ single: async () => ({ data: { token: "t", expires_at: "soon" }, error: null }) });
+    rpc.mockResolvedValueOnce({ data: { status: "none" }, error: null });
+    await family.getFamilyReport(KEY);
+    invite();
+    await family.createInvite();
+    expect(family.savedReportKey()).toBeNull();
+    rpc.mockResolvedValueOnce({ data: KEY, error: null });
+    await family.createReportKey();
+    invite();
+    await family.createInvite();
+    expect(family.savedReportKey()).toBe(KEY);
+  });
+});
+
+describe("the report's words", () => {
+  it("put money first, and fit how the round went", async () => {
+    const { adviceFor, mainAdvice, sayThis } = await import("@/components/reportWords");
+    expect(adviceFor({ ...result, seen: ["secrecy", "money_request"], missed: ["secrecy", "money_request"] })).toBe(sayThis.money_request);
+    expect(mainAdvice([{ ...result, missed: ["fear"] }, { ...result, missed: ["fear", "money_request"] }])).toBe(sayThis.fear);
+    expect(adviceFor({ ...result, trust: "calibrated", endedBy: "stop", keyStepId: null, missed: [] })).toBe(sayThis.praise);
+    expect(adviceFor({ ...result, truth: "genuine", trust: "calibrated", missed: [] })).toBe(sayThis.trusted);
+    expect(adviceFor({ ...result, truth: "genuine", trust: "no_trust", missed: [] })).toBe(sayThis.doubted);
+  });
+  it("cover every story in both languages", async () => {
+    const { stories } = await import("@/components/reportWords");
+    const { scenarios } = await import("@/scenarios");
+    for (const s of scenarios) expect(stories[s.id]?.en && stories[s.id]?.hi, s.id).toBeTruthy();
+  });
+});

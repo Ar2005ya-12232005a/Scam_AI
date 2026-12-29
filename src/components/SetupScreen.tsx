@@ -158,6 +158,7 @@ export function SetupScreen({ lang, onLang, onTry }: Props) {
             </a>
             <button className="secondary" onClick={copy}>{strings.copy[lang]}</button>
             <p className="hint">{strings.inviteLasts[lang]}</p>
+            <p className="hint">{strings.keepNext[lang]}</p>
           </>
         ) : (
           <button className="primary" disabled={busy} onClick={create}>{strings[busy ? "working" : "createLink"][lang]}</button>

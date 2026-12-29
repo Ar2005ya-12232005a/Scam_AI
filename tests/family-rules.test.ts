@@ -156,6 +156,7 @@ describe("family invite links", () => {
     expect(await accept(child, token)).toBe("own");
     expect(await accept(parent, "0".repeat(32))).toBe("invalid");
     expect(await accept(parent, token)).toBe("ok");
+    await save(parent);
     expect(await accept(stranger, token)).toBe("invalid");
 
     const late = await newInvite();
@@ -201,5 +202,100 @@ describe("family invite links", () => {
     for (const sql of ["select create_family_invite()", "select accept_family_invite('x')"]) {
       await expect(as(null, sql)).rejects.toThrow(/permission denied/);
     }
+  });
+});
+
+interface Report { status: string; at?: string; total?: number; results?: { scenarioId: string; missed: string[]; finishedAt: string }[] }
+const newKey = async (user = child) => (await as<{ k: string }>(user, "select create_report_key() as k"))[0].k;
+const report = async (user: string | null, key: string | null = null) => (await as<{ r: Report }>(user, "select family_report($1) as r", [key]))[0].r;
+
+describe("private report links", () => {
+  it("opens the report anywhere, even signed out, and keeps working after the invite runs out", async () => {
+    await accept(parent, await newInvite());
+    await save(parent);
+    const key = await newKey();
+    await db.exec("update family_invites set expires_at = now() - interval '1 day'");
+    for (const found of [await report(null, key), await report(stranger, key), await report(child)]) {
+      expect(found).toMatchObject({ status: "joined", total: 1, results: [{ scenarioId: "arrest-a", missed: ["fear"] }] });
+    }
+  });
+
+  it("tells a stranger, the parent or a guessed key nothing", async () => {
+    await accept(parent, await newInvite());
+    await save(parent);
+    expect(await report(null)).toEqual({ status: "none" });
+    expect(await report(stranger)).toEqual({ status: "none" });
+    expect(await report(parent)).toEqual({ status: "none" });
+    expect(await report(null, "0".repeat(32))).toEqual({ status: "invalid" });
+    // The parent's link must never open the report.
+    expect(await report(null, await newInvite())).toEqual({ status: "invalid" });
+    expect(await accept(stranger, await newKey())).toBe("invalid");
+  });
+
+  it("shows nothing through any link once the parent stops", async () => {
+    await accept(parent, await newInvite());
+    await save(parent);
+    const key = await newKey();
+    await as(parent, "select stop_sharing()");
+    expect(await report(null, key)).toEqual({ status: "stopped" });
+    expect(await report(child)).toEqual({ status: "stopped" });
+  });
+
+  it("says where the invite stands", async () => {
+    const key = await newKey();
+    expect(await report(null, key)).toEqual({ status: "none" });
+    const token = await newInvite();
+    expect((await report(null, key)).status).toBe("waiting");
+    await db.exec("update family_invites set expires_at = now() - interval '1 second'");
+    expect(await report(null, key)).toEqual({ status: "expired" });
+    await db.exec("update family_invites set expires_at = now() + interval '1 day'");
+    await accept(parent, token);
+    expect(await report(null, key)).toMatchObject({ status: "joined", total: 0, results: [] });
+  });
+
+  it("follows the child's own parent, never two mixed", async () => {
+    const key = await newKey();
+    await accept(parent, await newInvite());
+    await save(parent);
+    await accept(stranger, await newInvite());
+    expect(await report(null, key)).toMatchObject({ status: "joined", total: 0 });
+  });
+
+  it("keeps the newest 50 rounds in order, and counts them all", async () => {
+    await accept(parent, await newInvite());
+    await db.exec(`insert into results (parent_id, scenario_id, lang, truth, trust, ended_by, seen, missed, finished_at)
+      select '${parent}', 'round-' || n, 'hi', 'scam', 'calibrated', 'stop', '{}', '{}', now() + n * interval '1 minute' from generate_series(1, 60) n`);
+    const found = await report(child);
+    expect(found.total).toBe(60);
+    expect(found.results).toHaveLength(50);
+    expect([found.results![0].scenarioId, found.results![49].scenarioId]).toEqual(["round-11", "round-60"]);
+  });
+
+  it("keeps only the newest five, and gives no way round the functions", async () => {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 3));
+    const first = await newKey();
+    for (let i = 0; i < 5; i++) { await pause(); await newKey(); }
+    expect((await report(null, first)).status).toBe("invalid");
+    await expect(as(child, "select * from family_report_keys")).rejects.toThrow(/permission denied/);
+    await expect(as(null, "select create_report_key()")).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("a link opened by mistake", () => {
+  it("can still be used by the real parent, until a practice is saved", async () => {
+    const token = await newInvite();
+    expect(await accept(stranger, token)).toBe("ok");
+    expect(await accept(parent, token)).toBe("ok");
+    await save(parent);
+    expect(await report(child)).toMatchObject({ status: "joined", total: 1 });
+    await expect(save(stranger)).rejects.toThrow(/row-level security/);
+    expect(await accept(stranger, token)).toBe("invalid");
+  });
+  it("is closed to others after the parent stops sharing", async () => {
+    const token = await newInvite();
+    await accept(parent, token);
+    await as(parent, "select stop_sharing()");
+    expect(await accept(stranger, token)).toBe("invalid");
+    expect(await accept(parent, token)).toBe("ok");
   });
 });
