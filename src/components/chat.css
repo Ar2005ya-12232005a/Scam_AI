@@ -1,0 +1,84 @@
+/* Practice chat, laid out like the messaging app parents already use.
+   Our own icons and wallpaper: no logo, name or artwork is copied. */
+.wa {
+  --bg: #f4efe7; --bar: #fff; --in: #fff; --out: #d9fdd3; --text: #111b21;
+  --soft: #56636a; --accent: #1daa61; --link: #0a7044; --tick: #0277b5; --danger: #b3122d;
+  --notice: #fff0c9; --line: #dcd7ce; --doodle: .1;
+  color-scheme: light;
+  position: fixed; inset: 0 0 auto; height: 100dvh; max-width: 520px; margin: auto;
+  display: flex; flex-direction: column; isolation: isolate; container-type: size;
+  background: var(--bg); color: var(--text); font-size: 18px; line-height: 1.35; overflow-wrap: anywhere;
+}
+@media (prefers-color-scheme: dark) {
+  .wa {
+    --bg: #0b1014; --bar: #0b1014; --in: #1f272a; --out: #144d37; --text: #e9edef;
+    --soft: #aab4b9; --accent: #21c063; --link: #3bd57d; --tick: #53bdeb; --danger: #ff8b98;
+    --notice: #26291f; --line: #2a3338; --doodle: .09;
+    color-scheme: dark;
+  }
+  .wa::before { filter: invert(1); }
+}
+.wa::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--doodle);
+  background: 0 0 / 220px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 220' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='28' cy='30' r='13'/%3E%3Cpath d='M23 33q5 6 10 0M24 26h0M32 26h0M75 18l22 6-6 22-22-6zM74 29l18 5M130 40c-12-9-14-20-5-21 4 0 5 4 5 4s1-4 5-4c9 1 7 12-5 21zM180 14v24M180 14l12 5v8l-12-4M175 38a5 4 0 1 0 5-2M20 84h26v18a8 8 0 0 1-8 8H28a8 8 0 0 1-8-8zM46 89h6a5 5 0 0 1 0 12h-6M28 77q3-4 0-8M37 77q3-4 0-8M92 74l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2zM146 80q14-14 28 0zM160 80v18a5 5 0 0 1-9 0M200 74l8 14h-16zM200 88v14M24 146l22-8-6 24-6-9zM34 153l12-15M90 134h20v32H90zM97 160h6M150 134a12 12 0 1 1 0 24 12 12 0 0 1 0-24zM150 139v7l5 4M190 138l14 14M204 138l-14 14M22 196q8-14 16 0t16 0M88 188h26v18H88zM88 188l13 10 13-10M146 190h10l4-6h10l4 6h8v18h-36zM163 193a5 5 0 1 1 0 11 5 5 0 0 1 0-11zM62 62h0M120 112h0M66 122h0M126 176h0M204 184h0M8 120h0'/%3E%3C/svg%3E");
+}
+.wa svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wa button { cursor: pointer; min-height: 48px; }
+.wa :focus-visible { outline: 3px solid var(--tick); outline-offset: -3px; }
+
+.wa header { display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 2px; background: var(--bar); border-bottom: 1px solid var(--line); }
+.wa header button { min-width: 44px; display: grid; place-items: center; margin-right: -10px; }
+.wa-avatar { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #103a5c; color: #66aefc; }
+.wa .wa-avatar svg { fill: currentColor; stroke: none; }
+.wa-who { flex: 1; min-width: 0; }
+.wa h1 { font-size: 18px; font-weight: 600; line-height: 1.2; }
+.wa-who p { font-size: 16px; line-height: 1.25; color: var(--soft); }
+.wa-icons { display: flex; gap: 8px; }
+
+.wa-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; }
+.wa-notice { width: fit-content; margin: 0 auto 12px; padding: 7px 12px; border-radius: 10px; background: var(--notice); text-align: center; font-size: 16px; }
+.wa li { display: flow-root; position: relative; width: fit-content; max-width: 86%; margin-bottom: 8px; padding: 7px 10px 6px; border-radius: 14px; background: var(--in); box-shadow: 0 1px 1px #0002; }
+.wa li.caller { border-top-left-radius: 0; }
+.wa li.user { border-top-right-radius: 0; margin-left: auto; background: var(--out); }
+.wa li::before { content: ""; position: absolute; top: 0; width: 9px; height: 13px; background: inherit; }
+.wa li.caller::before { right: 100%; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.wa li.user::before { left: 100%; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.wa-meta { float: right; display: inline-flex; align-items: center; gap: 3px; margin: 7px 0 0 12px; font-size: 14px; line-height: 1.2; color: var(--soft); }
+.wa li.user .wa-meta { color: color-mix(in srgb, var(--text) 72%, var(--out)); }
+.wa .wa-meta svg { width: 19px; height: 14px; }
+.wa .wa-read { color: var(--tick); }
+.wa-dots { display: inline-flex; gap: 5px; padding: 7px 4px; }
+.wa-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--soft); }
+
+.wa-replies { display: grid; gap: 4px; width: 86%; }
+.wa-replies button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--in); color: var(--link); font-weight: 500; line-height: 1.25; box-shadow: 0 1px 1px #0002; }
+.wa .wa-replies svg { width: 20px; height: 20px; }
+
+.wa [role=alert] { padding: 8px 14px; background: var(--bar); color: var(--danger); font-weight: 600; }
+.wa-exits { display: grid; grid-template-columns: 1fr 1fr; background: var(--bar); border-block: 1px solid var(--line); }
+.wa-exits button { padding: 6px 8px; font-weight: 600; line-height: 1.2; color: var(--link); }
+.wa-exits button:first-child { color: var(--danger); border-right: 1px solid var(--line); }
+.wa-exits:last-child { padding-bottom: env(safe-area-inset-bottom); }
+
+.wa form { display: flex; align-items: flex-end; gap: 6px; padding: 7px 8px max(8px, env(safe-area-inset-bottom)); }
+.wa-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding-inline: 12px; border-radius: 26px; background: var(--in); color: var(--soft); box-shadow: 0 1px 1px #0002; }
+.wa-field:focus-within { outline: 2px solid var(--accent); }
+.wa input { flex: 1; min-width: 0; height: 50px; color: var(--text); caret-color: var(--accent); }
+.wa input:focus-visible { outline: none; }
+.wa input::placeholder { color: var(--soft); opacity: 1; }
+.wa form button, .wa-mic { width: 50px; height: 50px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #06130c; }
+
+/* Little height left, as when the keyboard is open. */
+@container (max-height: 460px) {
+  .wa header { padding-block: 2px; }
+  .wa-avatar { width: 34px; height: 34px; }
+  .wa-icons { display: none; }
+  .wa-scroll { padding-block: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wa li { animation: arrive .18s ease-out; }
+  .wa-dots i { animation: wa-dot 1.2s infinite; }
+  .wa-dots i:nth-child(2) { animation-delay: .15s; }
+  .wa-dots i:nth-child(3) { animation-delay: .3s; }
+}
+@keyframes wa-dot { 30% { transform: translateY(-4px); } 60%, 0% { transform: none; } }

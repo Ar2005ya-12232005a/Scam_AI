@@ -41,6 +41,7 @@ export function PracticeApp({ initialLang = "hi" }: { initialLang?: Lang }) {
           scenario={screen.scenario}
           lang={lang}
           onEnd={(path, messages) => finishRound(screen.scenario, path, messages)}
+          onBack={() => setScreen({ name: "start" })}
         />
       )}
       {screen.name === "replay" && (
