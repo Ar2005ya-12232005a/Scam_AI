@@ -42,7 +42,7 @@ const system = (lang: Lang) => [
   lang === "hi"
     ? "Write `answer` in natural spoken Hindi in Devanagari script only (KYC, OTP, PIN are fine). Say आप to them, and use feminine verb forms for yourself."
     : "Write `answer` in clear, simple English in Latin script only.",
-  "At most 2 short sentences. No lists, links, email addresses, real bank or company names, or numbers other than 1930.",
+  "At most 2 short sentences and 30 words in all. No lists, links, email addresses, real bank or company names, or numbers other than 1930.",
 ].join("\n");
 
 /** Answers a question after a round. Returns null, and never throws, when there is no safe answer. */

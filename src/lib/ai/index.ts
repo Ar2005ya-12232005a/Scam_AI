@@ -30,7 +30,7 @@ function buildSystemInstruction(input: AiInput, allowedKinds: ReplyKind[]): stri
     ...(input.scenario.channel === "call" && input.lang === "hi" ? ["You are a man: use masculine verb forms for yourself."] : []),
     truthRule,
     langRule,
-    "At most 2 short sentences. Never include links, domain names, emails, UPI IDs, runs of 4 or more digits (ASCII or Hindi digits), or real bank/company names.",
+    "At most 2 short sentences and 22 words in all, as people speak on the phone. Never include links, domain names, emails, UPI IDs, runs of 4 or more digits (ASCII or Hindi digits), or real bank/company names.",
   ].join("\n");
 }
 
