@@ -24,7 +24,10 @@ const rule = (secret: SecretKind): Said => ({ id: `rule-${secret}`, text: secret
 
 /** Short things the helper says at other moments. */
 export const helperSays = {
-  choose: strings.helperChoose,
+  guideCall: strings.guideCall,
+  guideChat: strings.guideChat,
+  lookingBack: strings.lookingBack,
+  finish: strings.helperFinish,
   checkFirst: strings.checkFirst,
   safe: strings.secretSafe,
   ask: strings.helperAsk,

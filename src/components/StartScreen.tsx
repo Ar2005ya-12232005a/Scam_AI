@@ -2,18 +2,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { acceptInvite } from "@/lib/family";
 import type { Lang } from "@/lib/types";
-import { Header } from "./Header";
 import { Icon } from "./icons";
 import { Illustration } from "./Illustration";
 import { useIsSharing } from "./invite";
+import { unlockHelper } from "./speaker";
 import { strings } from "./strings";
-import { ToolList } from "./Tool";
 
 interface Props {
   lang: Lang;
-  /** Rounds finished, and rounds in this practice. */
-  done: number;
-  rounds: number;
+  /** Whether this practice can begin with a call. */
+  calls: boolean;
   /** A family link not answered yet. Starting says yes to it, and the page says so. */
   invite: string | null;
   onLang: (lang: Lang) => void;
@@ -22,15 +20,17 @@ interface Props {
   onBack?: () => void;
 }
 
-/** Parent: one button. Also shown after a declined call, as the "phone at rest". */
-export function StartScreen({ lang, done, rounds, invite, onLang, onStart, onPrivate, onBack }: Props) {
+/** Parent: a picture and one big button. Everything else is said aloud once they press it. */
+export function StartScreen({ lang, calls, invite, onLang, onStart, onPrivate, onBack }: Props) {
   const sharing = useIsSharing();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<"inviteInvalid" | "inviteOwn" | "failed" | null>(null);
   const dead = problem === "inviteInvalid" || problem === "inviteOwn";
   const asking = invite !== null && !dead;
+  const other = lang === "hi" ? "en" : "hi";
 
   async function start() {
+    unlockHelper(); // Before anything is awaited, or the phone will not let her speak.
     if (dead) return onPrivate?.();
     if (!asking) return onStart();
     setBusy(true);
@@ -46,24 +46,23 @@ export function StartScreen({ lang, done, rounds, invite, onLang, onStart, onPri
   }
 
   return (
-    <section className="page start">
-      <Header lang={lang} onLang={onLang} />
+    <section className="page start simple">
+      <div className="corner">
+        {onBack ? <button className="quiet" onClick={onBack}><Icon name="back" />{lang === "hi" ? "वापस" : "Back"}</button> : <span />}
+        <button className="quiet" lang={other} onClick={() => onLang(other)}>{other === "hi" ? "हिंदी" : "English"}</button>
+      </div>
       <Illustration />
-      <h1>{strings.prompt[lang]}</h1>
-      <p className="lead">{strings.intro[lang]}</p>
-      {asking && <p className="safety shares"><Icon name="family" />{strings.startShares[lang]}</p>}
+      <h1>{strings[calls ? "welcome" : "welcomeChat"][lang]}</h1>
+      <p className="lead">{strings.welcomeLead[lang]}</p>
       {problem && <p className="status" role="status">{strings[problem][lang]}</p>}
-      <button className="primary" disabled={busy} onClick={start}>{strings[busy ? "working" : done ? "again" : "start"][lang]}</button>
-      {asking && <button className="quiet" disabled={busy} onClick={onPrivate}>{strings.noShare[lang]}</button>}
-      {onBack && <button className="quiet" onClick={onBack}><Icon name="back" />{lang === "hi" ? "वापस" : "Back"}</button>}
-      <p className="count">{strings.roundOf[lang].replace("{n}", String(done + 1)).replace("{all}", String(rounds))}</p>
-      <ul className="card facts">
-        <li><Icon name="phone" />{strings.briefing[lang]}</li>
-        <li><Icon name="mic" />{strings.briefingVoice[lang]}</li>
-        <li><Icon name="lock" />{strings.safety[lang]}</li>
-      </ul>
-      <ToolList lang={lang} />
-      {sharing && <Link className="quiet" href={`/family?lang=${lang}`}>{strings.sharingManage[lang]}</Link>}
+      <button className="primary" disabled={busy} onClick={start}>{strings[busy ? "working" : "startBig"][lang]}</button>
+      {asking && (
+        <p className="consent">{strings.startShares[lang]} <button disabled={busy} onClick={onPrivate}>{strings.noShare[lang]}</button></p>
+      )}
+      <nav className="foot">
+        <Link href={`/help?lang=${lang}`}>{strings.getHelp[lang]}</Link>
+        {sharing && <Link href={`/family?lang=${lang}`}>{strings.sharingShort[lang]}</Link>}
+      </nav>
     </section>
   );
 }

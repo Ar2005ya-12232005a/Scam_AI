@@ -15,6 +15,7 @@ import type { Message, RoundProps } from "./contact";
 import { FinishScreen } from "./FinishScreen";
 import { canShareRound, useInvite, useIsReady, useIsSharing } from "./invite";
 import { HelperScreen } from "./HelperScreen";
+import { ReadyScreen } from "./ReadyScreen";
 import { ReplayScreen } from "./ReplayScreen";
 import styles from "./Landing.module.css";
 import { SetupScreen } from "./SetupScreen";
@@ -26,6 +27,7 @@ interface Finished { scenario: Scenario; result: RoundResult; messages: Message[
 
 type Screen =
   | { name: "start" }
+  | { name: "ready"; scenario: Scenario }
   | { name: "play"; scenario: Scenario }
   | { name: "helper"; secret?: SecretKind | "practice"; round: Finished }
   | { name: "replay"; round: Finished }
@@ -44,6 +46,8 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
   const [done, setDone] = useState(0);
   const [trying, setTrying] = useState<Plan | null>(null);
   const [privateSession, setPrivateSession] = useState(false);
+  /** Kinds of round the voice has already explained. */
+  const [guided, setGuided] = useState<Scenario["channel"][]>([]);
   const [syncFailed, setSyncFailed] = useState(false);
   const [sessionHistory, setSessionHistory] = useState<RoundResult[] | null>(null);
   const sharing = useIsSharing();
@@ -72,7 +76,8 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
       r.seen.every((t) => typeof t === "string" && Object.hasOwn(tips, t)) &&
       ["blind", "calibrated", "no_trust"].includes(r.trust));
     setSessionHistory(history);
-    setScreen({ name: "play", scenario: pickNextScenario(history, options) });
+    const scenario = pickNextScenario(history, options);
+    setScreen(guided.includes(scenario.channel) ? { name: "play", scenario } : { name: "ready", scenario });
   }
 
   function keep(scenario: Scenario, messages: Message[], result: RoundResult): Finished {
@@ -108,7 +113,7 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
           window.scrollTo(0, 0);
         }} />
       ) : (
-        <StartScreen key={invite?.token} lang={lang} done={done} rounds={plan.rounds} onLang={setLang}
+        <StartScreen key={invite?.token} lang={lang} calls={plan.channel !== "chat"} onLang={setLang}
           invite={asking ? invite.token : null}
           onPrivate={() => { setPrivateSession(true); startRound(); }}
           onBack={trying ? () => {
@@ -129,6 +134,12 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
             startRound();
           }} />
       ))}
+      {screen.name === "ready" && (
+        <ReadyScreen channel={screen.scenario.channel} lang={lang} onReady={() => {
+          setGuided((was) => [...was, screen.scenario.channel]);
+          setScreen({ name: "play", scenario: screen.scenario });
+        }} />
+      )}
       {screen.name === "play" && screen.scenario.channel === "call" && (
         <CallScreen key={done} {...round(screen.scenario)}
           onCancel={() => {
@@ -139,7 +150,7 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
       {screen.name === "play" && screen.scenario.channel === "chat" && <ChatScreen key={done} {...round(screen.scenario)} />}
       {screen.name === "helper" && (
         <HelperScreen key={done} {...screen.round} secret={screen.secret} lang={lang} done={done} rounds={plan.rounds}
-          onNext={() => next(screen.round.history)} onReplay={() => setScreen({ name: "replay", round: screen.round })} />
+          onNext={() => next(screen.round.history)} onReplay={trying ? () => setScreen({ name: "replay", round: screen.round }) : undefined} />
       )}
       {screen.name === "replay" && (
         <ReplayScreen {...screen.round} lang={lang} onNext={() => setScreen({ name: "compass", history: screen.round.history })} />
@@ -149,7 +160,7 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
           onNext={() => next(screen.history)} />
       )}
       {screen.name === "finish" && (
-        <FinishScreen results={screen.history.slice(-done)} lang={lang} shared={canShare && !syncFailed}
+        <FinishScreen lang={lang}
           onMore={() => {
             setSessionHistory(null);
             setSyncFailed(false);

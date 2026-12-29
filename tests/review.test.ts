@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { levelled, speechLevel } from "@/components/level";
 import { respond, scoreRound } from "@/lib/engine";
-import { conversation, moments } from "@/lib/ai/review-facts";
+import { fitsAnyone } from "@/lib/ai/review";
+import { saysWillCheck } from "@/lib/ai/guess";
+import { conversation, leftEarly, moments } from "@/lib/ai/review-facts";
 import { cardA } from "@/scenarios/card-a";
 import { cardGenuine } from "@/scenarios/card-genuine";
 import { relativeGenuine } from "@/scenarios/relative-genuine";
@@ -70,6 +72,28 @@ describe("talking through the round", () => {
     expect(moments(cardA, talk.slice(0, 4))[1]).toContain("right after");
     expect(conversation(cardA, talk)[2]).toContain("asks for a private code");
     expect(conversation(cardA, talk)[0]).not.toContain("WARNING");
+  });
+});
+
+describe("leaving early", () => {
+  const first = [{ from: "caller" as const, text: relativeGenuine.steps.open.line.en, stepId: "open" }, { from: "user" as const, text: "Hung up" }];
+  it("is never praised for things the caller had no time to say", async () => {
+    expect(leftEarly(relativeGenuine, first)).toBe(true);
+    expect(moments(relativeGenuine, first)[0]).toMatch(/too early to tell/);
+    expect(leftEarly(cardA, talk)).toBe(false);
+    generateContent.mockResolvedValue({ text: JSON.stringify({ ...good, truth: "genuine" }) });
+    const response = await POST(new Request("http://localhost/api/review", { method: "POST", body: JSON.stringify({ scenarioId: relativeGenuine.id, lang: "en", outcome: "doubted", messages: first }) }));
+    expect((await response.json()).parts[0].text).toMatch(/so early that nobody could have known/);
+    expect(generateContent.mock.calls[0][0].contents).not.toContain(relativeGenuine.debrief.en);
+  });
+  it("speaks to anyone, man or woman, and leaves other words alone", () => {
+    expect(fitsAnyone("अगर आप पूछ लेतीं, तो ठीक होता। आप फ़ोन मिला सकती हैं।")).toBe("अगर आप पूछ लेते, तो ठीक होता। आप फ़ोन मिला सकते हैं।");
+    expect(fitsAnyone("आप कह सकती थीं कि बाद में बात करेंगे।")).toBe("आप कह सकते थे कि बाद में बात करेंगे।");
+    expect(fitsAnyone("मैं आपकी मदद कर सकती हूँ।")).toBe("मैं आपकी मदद कर सकती हूँ।");
+  });
+  it("counts as checking when they said they would", () => {
+    for (const text of ["I will ask my son first.", "I'll check it myself", "Let me call the bank", "I will go to the branch", "मुझे पहले अपने बेटे से पूछना है।", "मैं खुद बैंक फ़ोन करूँगा", "शाखा जाकर देखूँगी"]) expect(saysWillCheck(text), text).toBe(true);
+    for (const text of ["Are you from the bank?", "Yes, go ahead.", "Who are you?", "आप बैंक से हैं?", "मुझे बात नहीं करनी।", "Did my son do this?"]) expect(saysWillCheck(text), text).toBe(false);
   });
 });
 

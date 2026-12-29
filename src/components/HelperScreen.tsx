@@ -19,7 +19,8 @@ interface Props {
   done: number;
   rounds: number;
   onNext: () => void;
-  onReplay: () => void;
+  /** Only for whoever is trying it out. */
+  onReplay?: () => void;
 }
 
 const DONE_ASKING = /^(?:no|nope|nothing|no thanks?|no thank you|that'?s all|नहीं|नही|कुछ नहीं|जी नहीं|बस|नहीं धन्यवाद)[\s.!,।]*$/i;
@@ -32,7 +33,11 @@ const REVIEW_WAIT_MS = 11000;
 export function HelperScreen({ scenario, result, messages, secret, lang, done, rounds, onNext, onReplay }: Props) {
   const [phase, setPhase] = useState<"speaking" | "listening" | "thinking" | "idle">("speaking");
   const [saying, setSaying] = useState(-1);
+  /** One line on the screen at a time: the one she is saying, or the last one she said. */
+  const [shown, setShown] = useState(0);
   const [talk, setTalk] = useState<{ question: string; answer: string }[]>([]);
+  /** Nothing can be heard on this phone, so all of it has to be readable. */
+  const [silent, setSilent] = useState(false);
   const [asked, setAsked] = useState("");
   const [note, setNote] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -67,11 +72,12 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
       if (turn !== now.turn) return false;
       setPhase("speaking");
       setSaying(i);
+      setShown(i);
       void voiceOf(list[i + 1]);
       if (!url) part.sound = undefined; // So "hear again" can try once more.
       const heard = await now.speaker?.play({ text: part.text, url }).catch(() => "silent");
       if (turn !== now.turn) return false;
-      if (heard === "silent") { all = false; break; }
+      if (heard === "silent") { all = false; setSilent(true); break; }
     }
     setSaying(-1);
     setPhase("idle");
@@ -86,10 +92,10 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
     now.stopListening();
     setPhase("speaking");
     for (const [i, part] of list.entries()) {
-      if (mark) setSaying(i);
+      if (mark) { setSaying(i); setShown(i); }
       const heard = await now.speaker?.play({ text: part.text[lang], url: helperUrl(part.id, lang) }).catch(() => "silent");
       if (turn !== now.turn) return false;
-      if (heard === "silent") { all = false; break; } // No sound on this phone: the words are on the screen.
+      if (heard === "silent") { all = false; setSilent(true); break; } // The words are on the screen.
     }
     setSaying(-1);
     setPhase("idle");
@@ -108,13 +114,19 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
     if (list === "waiting") {
       const turn = ++now.turn;
       setPhase("thinking");
-      list = await getReview();
+      // She speaks at once, so the wait does not feel like something broke.
+      const moment = says("lookingBack");
+      const [written] = await Promise.all([
+        getReview(),
+        now.speaker?.play({ text: moment.text[lang], url: helperUrl(moment.id, lang) }).catch(() => "silent"),
+      ]);
       if (turn !== now.turn) return;
+      list = written;
       setReview(list);
     }
     const ask = says(ready ? "ask" : "askTap");
-    const heard = list ? await sayReview(list) && await say([ask], false) : await say([...own, ask], true);
-    if (heard && ready) hear();
+    const heard = list ? await sayReview(list) : await say(own, true);
+    if (heard && await say([ask], false) && ready) hear();
   }
 
   function hear() {
@@ -210,8 +222,9 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
   // The question and answer take the place of the explanation, so there is one thing to look at.
   const last = asked ? { question: asked, answer: "" } : talk.at(-1);
   const scam = result.truth === "scam";
+  const lines = review === "waiting" ? [] : review?.map((part) => part.text) ?? own.map((part) => part.text[lang]);
   return (
-    <section className="page helper">
+    <section className="page helper simple">
       <div className={`hero ${secret ? "stop" : scam ? "scam" : "good"}`}>
         <Icon name={secret ? "hand" : scam ? "warn" : "check"} />
         <h1 tabIndex={-1} ref={heading}>{strings[secret ? (secret === "practice" ? "gaveCodeTitle" : "secretTitle") : result.truth][lang]}</h1>
@@ -225,20 +238,19 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
               <p className={last.answer ? undefined : "wait"}>{last.answer || strings.working[lang]}</p>
             </>
           ) : review === "waiting" ? <p className="wait">{strings.lookingBack[lang]}</p>
-            : (review?.map((part) => part.text) ?? own.map((part) => part.text[lang]))
-              .map((text, i) => <p key={i} className={i === saying ? "now" : undefined}>{text}</p>)}
+            : silent ? lines.map((text, i) => <p key={i} className={i === saying ? "now" : undefined}>{text}</p>)
+              : <p key={shown}>{lines[Math.min(shown, lines.length - 1)]}</p>}
         </div>
       </div>
       {note && <p className="status" role="status">{note}</p>}
       <div className="actions">
-        <button className={`secondary${phase === "listening" ? " hearing" : ""}`} disabled={phase === "thinking"} onClick={ask}>
+        <button className="primary" onClick={onNext}>{strings[done < rounds ? "again" : "finishUp"][lang]}</button>
+        <button className={`quiet${phase === "listening" ? " hearing" : ""}`} disabled={phase === "thinking"} onClick={ask}>
           <Icon name="mic" />{strings[phase === "listening" ? "speakNow" : "askHelper"][lang]}
         </button>
-        <button className="primary" onClick={onNext}>{strings[done < rounds ? "again" : "finishUp"][lang]}</button>
       </div>
-      <p className="count">{strings.doneOf[lang].replace("{n}", String(done)).replace("{all}", String(rounds))}</p>
-      <button className="quiet" onClick={onReplay}>{strings.seeTalk[lang]}</button>
-      <p className="help"><Icon name="phone" />{strings[secret ? "secretReal" : "help"][lang]}</p>
+      {secret && secret !== "practice" && <p className="help"><Icon name="phone" />{strings.secretReal[lang]}</p>}
+      {onReplay && <button className="quiet" onClick={onReplay}>{strings.seeTalk[lang]}</button>}
     </section>
   );
 }
