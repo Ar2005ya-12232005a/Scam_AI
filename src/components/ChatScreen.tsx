@@ -3,7 +3,7 @@ import { findSecret } from "@/lib/secrets";
 import type { Lang, PathEntry, Step } from "@/lib/types";
 import { contactName, hidden, type Message, type RoundProps } from "./contact";
 import { Icon } from "./icons";
-import { canListen, listen } from "./listen";
+import { canListen, listen, notListening } from "./listen";
 import { answerTo, follow, type Answer } from "./reply";
 import { Sheet } from "./Sheet";
 import { strings } from "./strings";
@@ -28,7 +28,7 @@ export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
   const thread = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const live = useRef({ round: 0, stopListening: () => {} });
+  const live = useRef({ round: 0, stopListening: notListening });
 
   useEffect(() => {
     const active = live.current;
@@ -107,8 +107,7 @@ export function ChatScreen({ scenario, lang, onEnd, onSecret }: RoundProps) {
 
   function dictate() {
     if (dictating) {
-      live.current.stopListening();
-      setDictating(false);
+      live.current.stopListening.finish();
       return;
     }
     if (!canListen()) {

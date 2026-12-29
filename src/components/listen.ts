@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/types";
+import { canRecord, record } from "./recorder";
 
 /** The part of the browser's speech recognition we use. TypeScript does not include it. */
 interface Recognition {
@@ -17,7 +18,7 @@ function recognition(): (new () => Recognition) | undefined {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
-export const canListen = () => typeof window !== "undefined" && recognition() !== undefined;
+export const canListen = () => canRecord() || (typeof window !== "undefined" && recognition() !== undefined);
 
 interface Handlers {
   /** Everything heard so far, while the person is still talking. */
@@ -27,8 +28,22 @@ interface Handlers {
   onFail: (reason: "silence" | "blocked") => void;
 }
 
-/** Listens to one reply and ends by itself when the person stops talking. Returns how to cancel. */
-export function listen(lang: Lang, { onHearing, onText, onFail }: Handlers): () => void {
+/** Call it to cancel, or `finish` to use what was heard so far. */
+export type Listening = (() => void) & { finish: () => void };
+export const notListening: Listening = Object.assign(() => {}, { finish: () => {} });
+
+/**
+ * Listens to one reply and ends by itself when the person stops talking. We record it
+ * ourselves, because the browser's own recognition often hears nothing on phones after
+ * a page has played sound. That one is the backup.
+ */
+export function listen(lang: Lang, handlers: Handlers): Listening {
+  if (!canRecord()) return recognise(lang, handlers);
+  const { cancel, finish } = record(lang, handlers);
+  return Object.assign(cancel, { finish });
+}
+
+function recognise(lang: Lang, { onHearing, onText, onFail }: Handlers): Listening {
   const Recogniser = recognition();
   let finished = false;
   let heard = "";
@@ -48,7 +63,7 @@ export function listen(lang: Lang, { onHearing, onText, onFail }: Handlers): () 
   } catch {
     error = "missing";
     window.setTimeout(finish);
-    return () => { finished = true; };
+    return Object.assign(() => { finished = true; }, { finish });
   }
   session.lang = lang === "hi" ? "hi-IN" : "en-IN";
   session.interimResults = true;
@@ -77,5 +92,5 @@ export function listen(lang: Lang, { onHearing, onText, onFail }: Handlers): () 
     error = "failed";
     window.setTimeout(finish);
   }
-  return cancel;
+  return Object.assign(cancel, { finish: () => { finish(); cancel(); } });
 }
