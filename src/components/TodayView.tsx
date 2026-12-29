@@ -106,7 +106,7 @@ function Today({ lang }: { lang: Lang }) {
           <h2>{hi ? "आप क्या करेंगे?" : "What would you do?"}</h2>
           <div className={styles.two}>
             <button className="secondary" onClick={() => choose("fine")}>{hi ? "यह ठीक है" : "It is fine"}</button>
-            <button className="danger" onClick={() => choose("check")}>{hi ? "रुककर जाँचेंगे" : "Stop and check"}</button>
+            <button className="secondary" onClick={() => choose("check")}>{hi ? "रुककर जाँचेंगे" : "Stop and check"}</button>
           </div>
         </>
       )}

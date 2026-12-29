@@ -53,6 +53,9 @@ function buildSystemInstruction(input: Input, allowedKinds: ReplyKind[]): string
   ].join("\n");
 }
 
+/** The caller's earlier lines keep short numbers, such as a badge, so that they do not change. */
+const ownWords = (text: string) => text.replace(/\p{Nd}(?:[\s\p{P}]*\p{Nd}){3,}/gu, "*").replace(/[<>]/g, " ");
+
 function buildUserPrompt(input: Input, safe: (text: string) => string, allowedKinds: ReplyKind[]): string {
   const { scenario, step, lang, talk = [] } = input;
   const options = allowedKinds.map((kind) => {
@@ -72,7 +75,7 @@ function buildUserPrompt(input: Input, safe: (text: string) => string, allowedKi
       ? [`What your character knows: ${Object.values(scenario.steps).map((s) => s.line[lang]).join(" ")}`]
       : []),
     ...(talk.length > 0
-      ? ["So far:", ...talk.map((t) => `${t.from === "caller" ? "You" : "User"}: ${safe(t.text)}`)]
+      ? ["So far:", ...talk.map((t) => (t.from === "caller" ? `You: ${ownWords(t.text)}` : `User: ${safe(t.text)}`))]
       : [`Current caller line: "${step.line[lang]}"`]),
     "Matching replies:",
     ...options,
