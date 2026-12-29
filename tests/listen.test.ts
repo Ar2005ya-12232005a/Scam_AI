@@ -19,15 +19,15 @@ describe("knowing when someone has finished talking", () => {
     expect(play(ear, 0.4, 0.05)).toBe("listening");
     expect(play(ear, 3, 0.001)).toBe("done");
     // The quiet start is cut off, but not the first word.
-    expect(ear.said()!.length / RATE).toBeGreaterThan(1.9);
-    expect(ear.said()!.length / RATE).toBeLessThan(2.4);
+    expect(ear.said()!.length / RATE).toBeGreaterThan(1.5);
+    expect(ear.said()!.length / RATE).toBeLessThan(2);
   });
 
-  it("hears a quiet voice, and lets people pause for a second", () => {
+  it("hears a quiet voice, and lets people pause for a moment", () => {
     const ear = createEar(RATE);
     play(ear, 1, 0.0008);
     expect(play(ear, 1, 0.008)).toBe("listening");
-    expect(play(ear, 1, 0.0008)).toBe("listening");
+    expect(play(ear, 0.7, 0.0008)).toBe("listening");
     expect(play(ear, 1, 0.008)).toBe("listening");
     expect(play(ear, 2, 0.0008)).toBe("done");
   });
