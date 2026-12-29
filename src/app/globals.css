@@ -10,3 +10,109 @@ body {
   font-family: system-ui, "Noto Sans Devanagari", "Nirmala UI", sans-serif;
   font-size: 18px;
 }
+
+.welcome, .sv-chat {
+  --ink: #1f1f1d;
+  --paper: #f3f0e7;
+  --danger: #b00000;
+  font-size: 18px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+:is(.welcome,.sv-chat) button {
+  min-height: 48px;
+  cursor: pointer;
+  font-weight: 600;
+  border-radius: 14px;
+}
+:is(.welcome,.sv-chat) :focus-visible {
+  outline: 3px solid #135888;
+  outline-offset: 2px;
+}
+:is(.welcome,.sv-chat) button:disabled { cursor: wait; opacity: .62; }
+.welcome { margin: auto 0; padding: 12px 2px 20px; }
+.welcome-bar, .brand, .languages, .sv-start, .sv-invite, .sv-chat header, .sv-chat form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.welcome-bar, .sv-chat header, .sv-start { justify-content: space-between; }
+.welcome-bar { flex-wrap: wrap; gap: 16px; }
+.brand { font-size: 22px; font-weight: 800; letter-spacing: -.04em; }
+.languages { padding: 3px; background: #e2dfd5; border-radius: 17px; gap: 0; }
+.languages button { padding-inline: 15px; }
+.languages [aria-pressed=true] { color: white; background: var(--ink); text-decoration: underline; text-underline-offset: 5px; }
+.welcome-copy { margin: clamp(26px,5vh,74px) 0 26px; }
+.welcome h1 { font-weight: 800; font-size: clamp(40px,10vw,58px); line-height: 1.06; letter-spacing: -.045em; text-wrap: balance; }
+.welcome:lang(hi) h1 { line-height: 1.27; letter-spacing: normal; }
+.welcome-copy p { margin-top: 18px; font-size: 20px; }
+.safety { padding-left: 14px; border-left: 4px solid var(--ink); }
+.sv-start, .sv-invite { width: 100%; padding: 13px 16px; }
+.sv-start { background: var(--ink); color: white; font-size: 22px; margin-top: 26px; }
+.sv-start span { font-size: 28px; line-height: 1; }
+.sv-invite { margin-top: 14px; border: 2px solid var(--ink); justify-content: center; }
+.sv-invite svg { flex: none; }
+.invite-note { text-align: center; color: #504d47; margin-top: 12px; text-wrap: balance; }
+@media (max-width: 420px) {
+  .languages { width: 100%; }
+  .languages button { flex: 1; }
+}
+.sv-chat {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100dvh;
+  max-width: 520px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.sv-chat header { padding: 14px 16px; background: var(--ink); color: white; }
+.sv-chat h1 { font-size: 20px; font-weight: 700; line-height: 1.3; }
+.sv-chat header span { flex: none; color: #f4d7a1; }
+.sv-chat ol, .sv-actions { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sv-chat ol { flex: 1 1 40%; padding: 12px 16px; }
+.sv-chat li { width: fit-content; max-width: 92%; background: white; padding: 10px 14px; border-radius: 4px 18px 18px; margin-bottom: 10px; }
+.sv-chat .user { margin-left: auto; background: var(--ink); color: white; border-radius: 18px 4px 18px 18px; }
+.sv-chat .typing { background: transparent; padding: 0; }
+.sv-chat [role=alert] { padding: 5px 14px; color: var(--danger); font-weight: 600; }
+.sv-actions { flex: 0 1 auto; max-height: 44%; padding: 8px 14px; border-top: 1px solid #c7c4bb; }
+.sv-actions > button, .sv-chat input { width: 100%; text-align: left; padding: 9px 12px; background: white; border: 1px solid #716e68; }
+.sv-actions > button + button, .sv-chat form { margin-top: 8px; }
+.sv-chat input { min-width: 0; min-height: 48px; border-radius: 12px; }
+.sv-chat input::placeholder { color: #55534e; }
+.sv-chat form button { flex: none; }
+.sv-chat form button, .sv-chat footer button { background: var(--ink); color: white; padding: 9px 14px; }
+.sv-chat footer { display: grid; gap: 8px; padding: 9px 14px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid #c7c4bb; }
+.sv-chat footer button:first-child { background: var(--danger); }
+@media (max-height: 540px) {
+  .sv-chat header { padding: 5px 12px; }
+  .sv-chat footer { gap: 5px; padding-block: 6px; }
+  .sv-chat ol { padding-block: 5px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sv-chat li { animation: arrive .18s ease-out; }
+  :is(.welcome,.sv-chat) button:active { transform: translateY(1px); }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(4px); } }
+.sv-chat ol {
+  flex: 1 1 0;
+  min-height: min(22dvh, 130px);
+}
+
+.sv-actions {
+  flex: 0 1 auto;
+  max-height: 52%;
+}
+
+/* Little height left, as when the keyboard is open: keep the text box and both exits in view. */
+.sv-chat { container-type: size; }
+@container (max-height: 460px) {
+  .sv-chat header { padding: 5px 14px; }
+  .sv-chat h1 { font-size: 18px; line-height: 1.2; }
+  .sv-chat ol { min-height: 56px; padding-block: 6px; }
+  .sv-actions { flex-shrink: 0; max-height: 34cqh; padding-bottom: 0; }
+  .sv-actions form { position: sticky; bottom: 0; padding-block: 4px 8px; background: var(--paper); }
+  .sv-chat footer { grid-template-columns: 1fr 1fr; padding-block: 6px; }
+  .sv-chat footer button { padding: 4px 8px; line-height: 1.2; }
+}

@@ -2,6 +2,19 @@ import type { Text } from "@/lib/types";
 
 /** Every fixed word on screen, in both languages. */
 export const strings = {
+  brand: { hi: "Scam Vaccine", en: "Scam Vaccine" },
+  language: { hi: "भाषा चुनें", en: "Choose a language" },
+  prompt: { hi: "क्या आप इस कॉल पर भरोसा करेंगे?", en: "Would you trust this caller?" },
+  intro: { hi: "एक काल्पनिक बातचीत में अपना जवाब चुनें। फिर देखें कि किन बातों पर ध्यान देना चाहिए।", en: "Try a simulated conversation. Choose how to respond, then replay it to see what to look for." },
+  share: { hi: "माता-पिता को WhatsApp पर भेजें", en: "Invite via WhatsApp" },
+  invitation: { hi: "यह कॉल और संदेशों में ठगी पहचानने का अभ्यास है। अपनी असली जानकारी न लिखें। यहाँ आज़माएँ", en: "Practise spotting scams in calls and messages. This is a simulation. Please don’t enter real details. Try it here" },
+  privateInvite: { hi: "सिर्फ़ अभ्यास का लिंक जाएगा, आपके नतीजे नहीं।", en: "Only the practice link is shared." },
+  practice: { hi: "अभ्यास", en: "Practice" },
+  typing: { hi: "लिख रहे हैं…", en: "Typing…" },
+  waiting: { hi: "जवाब का इंतज़ार है…", en: "Still waiting for a reply…" },
+  conversation: { hi: "बातचीत", en: "Conversation" },
+  replies: { hi: "जवाब चुनें", en: "Choose a reply" },
+  self: { hi: "आप", en: "You" },
   tagline: { hi: "असली कॉल और ठगी में फ़र्क पहचानने का अभ्यास", en: "Practise telling real calls from scams" },
   safety: {
     hi: "यह सिर्फ़ अभ्यास है। अपनी असली जानकारी कभी न लिखें। केवल 18 वर्ष या उससे अधिक उम्र के लिए।",
@@ -12,7 +25,7 @@ export const strings = {
   verify: { hi: "काटें और खुद जाँचें", en: "Hang up and check it myself" },
   typeHere: { hi: "या यहाँ लिखें", en: "Or type here" },
   send: { hi: "भेजें", en: "Send" },
-  needsTap: { hi: "समझ नहीं आया। कृपया ऊपर से एक जवाब चुनें।", en: "I didn't understand. Please tap one of the replies above." },
+  needsTap: { hi: "समझ नहीं आया। कृपया दिए गए विकल्पों में से एक जवाब चुनें।", en: "I didn't understand. Please tap one of the suggested replies." },
   failed: { hi: "कनेक्शन नहीं हुआ। फिर से कोशिश करें।", en: "Could not connect. Please try again." },
   stopHere: { hi: "यहाँ रुकना था", en: "The place to stop" },
   wellDone: { hi: "आपने सही समय पर फ़ैसला लिया।", en: "You decided at the right time." },
