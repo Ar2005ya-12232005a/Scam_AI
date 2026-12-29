@@ -15,7 +15,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. It works without any keys. To add AI replies, natural voices or family sharing (run the files in `supabase/`), copy `.env.example` to `.env.local` and fill it in.
+Open http://localhost:3000. It works without any keys. To add AI replies or family sharing (run the files in `supabase/`), copy `.env.example` to `.env.local` and fill it in.
 
 ## Check it
 
@@ -32,7 +32,8 @@ npm run build
 | Scenarios | `src/scenarios/` |
 | Branching, scoring, next round | `src/lib/engine/` |
 | Secret check, before anything is sent | `src/lib/secrets.ts` |
-| AI replies and voices | `src/lib/ai/` |
+| AI replies | `src/lib/ai/` |
+| Caller recordings | `public/audio/`, made with `scripts/record-voices.py` |
 | Family sharing | `src/lib/family/` |
 | Screens | `src/components/` |
 

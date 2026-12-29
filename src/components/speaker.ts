@@ -17,13 +17,13 @@ export interface Speaker {
   stop(): void;
 }
 
-/** One caller's voice: ours when the server has it, otherwise the phone's own. */
+/** One caller's voice: our recording when it loads, otherwise the phone's own. */
 export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
   const player = new Audio();
   const lines = new Map<string, Promise<string | null>>();
   const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
   /** Decided on the first line and then kept, so the caller never changes voice. */
-  let source: "server" | "phone" | null = null;
+  let source: "recording" | "phone" | null = null;
   let turn = 0;
   let cancel: (() => void) | null = null;
 
@@ -109,7 +109,7 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
       if (source !== "phone") {
         const url = await Promise.race([load(lineId), wait(source ? NEXT_WAIT_MS : FIRST_WAIT_MS)]);
         if (mine !== turn) return "stopped";
-        source ??= url ? "server" : "phone";
+        source ??= url ? "recording" : "phone";
         if (url && await playFile(url)) return mine === turn ? "spoken" : "stopped";
         if (mine !== turn) return "stopped";
       }

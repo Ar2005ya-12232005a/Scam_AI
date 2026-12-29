@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { scoreLeak } from "@/lib/engine";
-import { toWav } from "@/lib/ai/voice";
 import { ROUNDS, readPlan, scenariosFor, writePlan, type Plan } from "@/lib/plan";
 import { scenarios } from "@/scenarios";
-import { GET } from "@/app/api/voice/[scenario]/[step]/[lang]/route";
 import { POST } from "@/app/api/turn/route";
 
 const plans: Plan[] = (["both", "call", "chat"] as const).flatMap((channel) =>
@@ -33,21 +31,5 @@ describe("giving away a secret", () => {
       body: JSON.stringify({ scenarioId: "arrest-a", lang: "en", path: [], input: { type: "text", text: "my otp is 482913" } }),
     }));
     expect(await response.json()).toEqual({ status: "needs_tap" });
-  });
-});
-
-describe("voice", () => {
-  const get = (scenario: string, step: string, lang: string) =>
-    GET(new Request("http://test"), { params: Promise.resolve({ scenario, step, lang }) });
-  it("has none without a key, and only knows our own lines", async () => {
-    for (const [a, b, c] of [["arrest-a", "parcel", "en"], ["arrest-a", "constructor", "en"], ["kyc-a", "x", "en"], ["arrest-a", "parcel", "fr"]]) {
-      expect((await get(a, b, c)).status).toBe(404);
-    }
-  });
-  it("wraps samples as a playable file", () => {
-    const wav = toWav(new Uint8Array([1, 2, 3, 4]));
-    expect(Buffer.from(wav.slice(0, 4)).toString()).toBe("RIFF");
-    expect(wav.length).toBe(48);
-    expect(new DataView(wav.buffer).getUint32(24, true)).toBe(24000);
   });
 });
