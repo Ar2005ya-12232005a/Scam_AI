@@ -21,9 +21,13 @@ type Screen =
 export function PracticeApp({ initialLang = "hi" }: { initialLang?: Lang }) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const [screen, setScreen] = useState<Screen>({ name: "start" });
+  const [declined, setDeclined] = useState(false);
 
   function startRound() {
-    setScreen({ name: "play", scenario: pickNextScenario(loadHistory(), scenarios) });
+    // Declining a call is not scored, so without this the same call would come back.
+    const options = declined ? scenarios.filter((s) => s.channel === "chat") : scenarios;
+    setDeclined(false);
+    setScreen({ name: "play", scenario: pickNextScenario(loadHistory(), options) });
   }
 
   function finishRound(scenario: Scenario, path: PathEntry[], messages: Message[]) {
@@ -41,7 +45,10 @@ export function PracticeApp({ initialLang = "hi" }: { initialLang?: Lang }) {
         <CallScreen
           scenario={screen.scenario}
           lang={lang}
-          onCancel={() => setScreen({ name: "start" })}
+          onCancel={() => {
+            setDeclined(true);
+            setScreen({ name: "start" });
+          }}
           onEnd={(path, messages) => finishRound(screen.scenario, path, messages)}
         />
       )}

@@ -4,6 +4,8 @@ const WEAKNESS_WINDOW = 10;
 const COMPASS_WINDOW = 5;
 /** A genuine contact turns up at least once in every run of this many rounds, plus one. */
 const GENUINE_WINDOW = 2;
+/** A genuine twin played this recently gives way to another genuine contact. */
+const TWIN_WINDOW = 5;
 
 /**
  * The tactic missed in the largest share of recent rounds that used it, or null.
@@ -33,7 +35,10 @@ export function weakestTactic(history: RoundResult[]): Tactic | null {
 const usesTactic = (scenario: Scenario, tactic: Tactic) =>
   Object.values(scenario.steps).some((s) => s.signal === "clear" && s.tactics.includes(tactic));
 
-/** Chooses the next round: genuine contacts regularly, otherwise the weakest spot. */
+/**
+ * Chooses the next round: genuine contacts regularly, otherwise the weakest spot.
+ * Calls and chats take turns, except that a scam's genuine twin may follow it.
+ */
 export function pickNextScenario(history: RoundResult[], scenarios: Scenario[]): Scenario {
   if (scenarios.length === 0) throw new Error("There are no scenarios to play");
 
@@ -51,13 +56,18 @@ export function pickNextScenario(history: RoundResult[], scenarios: Scenario[]):
     return matching.length > 0 ? matching : options;
   };
 
+  const previous = scenarios.find((s) => s.id === last.scenarioId);
+  const changesChannel = (s: Scenario) => s.channel !== previous?.channel;
+
   let options: Scenario[];
   if (!history.slice(-GENUINE_WINDOW).some((r) => r.truth === "genuine")) {
-    const family = scenarios.find((s) => s.id === last.scenarioId)?.family;
-    options = prefer(prefer(pool, (s) => s.truth === "genuine"), (s) => s.family === family);
+    const genuine = prefer(pool, (s) => s.truth === "genuine");
+    const recent = new Set(history.slice(-TWIN_WINDOW).map((r) => r.scenarioId));
+    const twins = genuine.filter((s) => s.family === previous?.family && !recent.has(s.id));
+    options = twins.length > 0 ? twins : prefer(genuine, changesChannel);
   } else {
     const weakest = weakestTactic(history);
-    options = prefer(pool, (s) => s.truth === "scam");
+    options = prefer(prefer(pool, (s) => s.truth === "scam"), changesChannel);
     if (weakest) options = prefer(options, (s) => usesTactic(s, weakest));
   }
 
