@@ -25,16 +25,27 @@ export interface Speaker {
   isLive(): boolean;
   /** Resolves when the line is over. "silent" means nothing could be heard. */
   play(sound: Sound): Promise<"spoken" | "silent" | "stopped">;
+  /** Makes the helper's voice say an answer our server wrote. Null when it cannot. */
+  voice(words: string, pass: string): Promise<string | null>;
   stop(): void;
   dispose?(): void;
+}
+
+let helper: HTMLAudioElement | null = null;
+/** One player for the helper, kept because phones only let a player speak by itself once a tap has used it. */
+export const helperPlayer = () => (helper ??= new Audio());
+/** Call inside a tap, before the round that the helper will talk about. */
+export function unlockHelper() {
+  const player = helperPlayer();
+  player.src = SILENCE;
+  player.play().catch(() => {});
 }
 
 /**
  * One caller. Live, they answer in whatever words they are given. If that is off or
  * breaks, they carry on with our recordings of the script, then the phone's voice.
  */
-export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
-  const player = new Audio();
+export function createSpeaker(scenarioId: string, lang: Lang, player = new Audio()): Speaker {
   const files = new Map<string, Promise<string | null>>();
   const urls = new Set<string>();
   let disposed = false;
@@ -69,6 +80,9 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
     }
     return loading;
   }
+
+  const say = (line: string, voice: string, pass: string) =>
+    load("/api/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ line, lang, voice, pass }) });
 
   function askLive(): Promise<boolean> {
     liveReady ??= fetch("/api/voice").then(async (r) => r.ok && (await r.json()).ready === true).catch(() => false);
@@ -136,7 +150,8 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
         speech.lang = lang === "hi" ? "hi-IN" : "en-IN";
         if (voice) speech.voice = voice;
         speech.onstart = () => { started = true; };
-        speech.onend = next;
+        // Ending without ever starting means nothing was heard.
+        speech.onend = () => (started ? next() : done(false));
         speech.onerror = () => done(false);
         window.clearTimeout(timer);
         // Some browsers never report the end, and that must not freeze the call.
@@ -177,13 +192,11 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
         if (ready) for (const id of ["_hello", "_pause"]) void file(openingUrl(voice, id, lang));
       });
     },
+    voice: (words, pass) => Promise.race([say(words, "helper", pass), wait(NEXT_WAIT_MS)]),
     async find(step, words, pass) {
       if (source === null) return opening(step);
       if (source === "live" && pass) {
-        const url = await Promise.race([
-          load("/api/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ line: words, lang, voice, pass }) }),
-          wait(NEXT_WAIT_MS),
-        ]);
+        const url = await Promise.race([say(words, voice, pass), wait(NEXT_WAIT_MS)]);
         if (url) return { text: words, url };
       }
       // The phone can read any words, but our recordings only have the script.

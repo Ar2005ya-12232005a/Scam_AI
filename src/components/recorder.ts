@@ -94,14 +94,21 @@ const WORKLET = `registerProcessor("mic", class extends AudioWorkletProcessor {
   }
 });`;
 
-const microphone = () => navigator.mediaDevices.getUserMedia({
-  audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-});
+async function microphone(): Promise<MediaStream> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
+  allowed = true;
+  return stream;
+}
 
 let context: AudioContext | null = null;
 let ready: Promise<void> | null = null;
 /** Set when recording or our speech service fails, so the browser's own recognition takes over. */
 let broken = false;
+let allowed = false;
+/** True once the microphone has worked here, so listening will not surprise anyone with a question. */
+export const isMicrophoneReady = () => allowed && canRecord();
 
 export const canRecord = () =>
   !broken && typeof window !== "undefined" && typeof window.AudioContext === "function" &&

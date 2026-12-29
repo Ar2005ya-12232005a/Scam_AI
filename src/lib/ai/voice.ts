@@ -8,6 +8,8 @@ const VOICE_IDS: Record<Voice, string> = {
   rohan: "4877b818-c7fe-4c89-b1cf-eadf8e23da72",
   sanjay: "55e2a153-c61e-4784-85c8-e954cb22fe29",
 };
+/** A woman, so nobody mistakes her for a caller. */
+const HELPER_ID = "6b02ffe5-e3cb-48c0-a023-c72f85953375";
 const PASS_MS = 10 * 60_000;
 const TIMEOUT_MS = 5000;
 const limiter = createRateLimiter();
@@ -36,7 +38,7 @@ export function isValidPass(pass: string, line: string, lang: Lang, now = Date.n
 }
 
 /** Says a caller's line with Cartesia. Returns null, and never throws, when it cannot. */
-export async function speakLine(line: string, lang: Lang, voice: Voice, visitorId: string): Promise<ArrayBuffer | null> {
+export async function speakLine(line: string, lang: Lang, voice: Voice | "helper", visitorId: string): Promise<ArrayBuffer | null> {
   const key = apiKey();
   if (!key || !limiter.allow(visitorId)) return null;
   try {
@@ -45,7 +47,7 @@ export async function speakLine(line: string, lang: Lang, voice: Voice, visitorI
       headers: { authorization: `Bearer ${key}`, "cartesia-version": "2026-08-14", "content-type": "application/json" },
       body: JSON.stringify({
         model_id: "sonic-3.6",
-        voice: VOICE_IDS[voice],
+        voice: voice === "helper" ? HELPER_ID : VOICE_IDS[voice],
         locale: lang === "hi" ? "hi-IN" : "en-IN",
         transcript: line,
         output_format: { container: "mp3", sample_rate: 24000, bit_rate: 64000 },

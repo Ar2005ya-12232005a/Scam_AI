@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { allSaid, helperUrl } from "@/components/explain";
 import { audioUrl, fillers, openingUrl, pause, voices } from "@/lib/audio";
 import type { Text } from "@/lib/types";
 import { scenarios } from "@/scenarios";
@@ -23,6 +24,14 @@ describe("caller recordings", () => {
     for (const voice of voices) for (const [id, line] of first) for (const lang of ["en", "hi"] as const) {
       expect(existsSync("public" + openingUrl(voice, id, lang)), `${voice} ${id} ${lang}`).toBe(true);
       expect(openings[`${voice}/${id}.${lang}.mp3`]).toBe(line[lang]);
+    }
+  });
+
+  it("cover everything the helper says after a round", () => {
+    const helper: Record<string, string> = JSON.parse(readFileSync("public/audio/helper/lines.json", "utf8"));
+    for (const { id, text } of allSaid()) for (const lang of ["en", "hi"] as const) {
+      expect(existsSync("public" + helperUrl(id, lang)), `${id} ${lang}`).toBe(true);
+      expect(helper[`${id}.${lang}.mp3`], `${id} ${lang}`).toBe(text[lang]);
     }
   });
 });

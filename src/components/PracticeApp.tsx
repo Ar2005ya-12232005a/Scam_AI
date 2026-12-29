@@ -14,10 +14,11 @@ import { CompassScreen } from "./CompassScreen";
 import type { Message, RoundProps } from "./contact";
 import { FinishScreen } from "./FinishScreen";
 import { canShareRound, useInvite, useIsReady, useIsSharing } from "./invite";
+import { HelperScreen } from "./HelperScreen";
 import { ReplayScreen } from "./ReplayScreen";
-import { SecretScreen } from "./SecretScreen";
 import styles from "./Landing.module.css";
 import { SetupScreen } from "./SetupScreen";
+import { unlockHelper } from "./speaker";
 import { StartScreen } from "./StartScreen";
 import { tips } from "./strings";
 
@@ -26,7 +27,7 @@ interface Finished { scenario: Scenario; result: RoundResult; messages: Message[
 type Screen =
   | { name: "start" }
   | { name: "play"; scenario: Scenario }
-  | { name: "secret"; secret: SecretKind; round: Finished }
+  | { name: "helper"; secret?: SecretKind; round: Finished }
   | { name: "replay"; round: Finished }
   | { name: "compass"; history: RoundResult[] }
   | { name: "finish"; history: RoundResult[] };
@@ -54,7 +55,9 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
   const settingUp = !invite && !sharing && !trying;
   const plan = trying ?? (invite ? invite.plan : ready ? savedPlan() : null) ?? defaultPlan;
 
+  /** Always from a tap, which is what lets the helper speak later. */
   function startRound() {
+    unlockHelper();
     let options = scenariosFor(plan, scenarios);
     if (declined) {
       // Declining a call is not scored, so without this the same call would come back.
@@ -84,13 +87,15 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
     return { scenario, result, messages, history };
   }
 
+  const next = (history: RoundResult[]) => (done < plan.rounds ? startRound() : setScreen({ name: "finish", history }));
+
   const round = (scenario: Scenario): RoundProps => ({
     scenario,
     lang,
     onEnd: (path, messages) =>
-      setScreen({ name: "replay", round: keep(scenario, messages, scoreRound(scenario, path, lang, new Date().toISOString())) }),
+      setScreen({ name: "helper", round: keep(scenario, messages, scoreRound(scenario, path, lang, new Date().toISOString())) }),
     onSecret: (path, messages, step, secret) =>
-      setScreen({ name: "secret", secret, round: keep(scenario, messages, scoreLeak(scenario, path, step, lang, new Date().toISOString())) }),
+      setScreen({ name: "helper", secret, round: keep(scenario, messages, scoreLeak(scenario, path, step, lang, new Date().toISOString())) }),
   });
 
   return (
@@ -132,16 +137,16 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
           }} />
       )}
       {screen.name === "play" && screen.scenario.channel === "chat" && <ChatScreen key={done} {...round(screen.scenario)} />}
-      {screen.name === "secret" && (
-        <SecretScreen scenario={screen.round.scenario} secret={screen.secret} lang={lang}
-          onNext={() => setScreen({ name: "replay", round: screen.round })} />
+      {screen.name === "helper" && (
+        <HelperScreen key={done} {...screen.round} secret={screen.secret} lang={lang} done={done} rounds={plan.rounds}
+          onNext={() => next(screen.round.history)} onReplay={() => setScreen({ name: "replay", round: screen.round })} />
       )}
       {screen.name === "replay" && (
         <ReplayScreen {...screen.round} lang={lang} onNext={() => setScreen({ name: "compass", history: screen.round.history })} />
       )}
       {screen.name === "compass" && (
         <CompassScreen history={screen.history} lang={lang} done={done} rounds={plan.rounds} shared={canShare && !syncFailed}
-          onNext={() => (done < plan.rounds ? startRound() : setScreen({ name: "finish", history: screen.history }))} />
+          onNext={() => next(screen.history)} />
       )}
       {screen.name === "finish" && (
         <FinishScreen results={screen.history.slice(-done)} lang={lang} shared={canShare && !syncFailed}
@@ -153,7 +158,7 @@ function PracticeSession({ initialLang, invite }: { initialLang: Lang; invite: R
             setScreen({ name: "start" });
           }} />
       )}
-      {syncFailed && (screen.name === "finish" || screen.name === "compass") && (
+      {syncFailed && (screen.name === "finish" || screen.name === "compass" || screen.name === "helper") && (
         <p role="status">{lang === "hi" ? "कुछ नतीजे परिवार को नहीं भेजे जा सके।" : "Some results could not be shared with your family."}</p>
       )}
     </main>

@@ -5,7 +5,7 @@ import { voices } from "@/lib/audio";
 const requestSchema = z.object({
   line: z.string().min(1).max(400),
   lang: z.enum(["hi", "en"]),
-  voice: z.enum(voices),
+  voice: z.enum([...voices, "helper"]),
   pass: z.string().max(120),
 });
 
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 /** Whether callers can speak live. Without a key, calls use our recordings. */
 export const GET = () => Response.json({ ready: canSpeak() });
 
-/** Says one caller line that /api/turn wrote. */
+/** Says one line that /api/turn or /api/ask wrote. */
 export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response(null, { status: 400 });

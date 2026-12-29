@@ -79,8 +79,19 @@ body {
 .page .hero svg { width: 60px; height: 60px; padding: 14px; border-radius: 50%; color: #fff; stroke-width: 2.6; }
 .hero.good { background: #d9f0e0; }
 .page .hero.good svg { background: #1d8a5b; }
-.hero.stop { background: #fde3de; color: #7d1610; }
-.page .hero.stop svg { background: var(--red); stroke-width: 1.8; }
+.hero:is(.stop, .scam) { background: #fde3de; color: #7d1610; }
+.page .hero:is(.stop, .scam) svg { background: var(--red); stroke-width: 1.8; }
+/* The helper: a big answer, her words, and two buttons. */
+.helper .hero { padding: 16px; }
+.words { grid-template-columns: auto 1fr; align-items: start; }
+.words > div { display: grid; gap: 10px; font-size: 20px; }
+.words p { padding: 2px 8px; border-radius: 10px; transition: background .2s; }
+.words p.now { background: #fdeec6; }
+.page .words .again { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: #fff; background: var(--green); }
+.words .you { color: var(--soft); font-weight: 600; }
+.words .wait { color: var(--soft); }
+.helper .actions { position: sticky; bottom: 0; display: grid; gap: 12px; padding: 10px 0; background: linear-gradient(#fdf7ec00, #fdf7ec 14px); }
+.page .actions .hearing { border-color: var(--red); color: var(--red); }
 .rules { display: grid; gap: 10px; padding-left: 24px; list-style: decimal; }
 .rules ::marker { color: var(--green); font-weight: 800; }
 .hero.learn { background: #fde9c0; }
