@@ -9,6 +9,7 @@ import { Icon } from "./icons";
 import styles from "./Landing.module.css";
 import { inviteLink } from "./invite";
 import { strings } from "./strings";
+import { ToolList } from "./Tool";
 
 interface Props {
   lang: Lang;
@@ -126,6 +127,7 @@ export function SetupScreen({ lang, onLang, onTry }: Props) {
           </svg>
         </div>
       </div>
+      <ToolList lang={lang} />
     </section>
   );
 
