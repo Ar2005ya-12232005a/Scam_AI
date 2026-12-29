@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Lang, RoundResult, Scenario } from "@/lib/types";
-import type { Message } from "./ChatScreen";
+import { contactName, type Message } from "./ChatScreen";
+import { Icon } from "./icons";
 import { strings } from "./strings";
 
 interface Props {
@@ -37,6 +38,7 @@ export function ReplayScreen({ scenario, result, messages, lang, onNext }: Props
     (result.endedBy === "stop" || result.endedBy === "verify");
   const lines = early ? preview(scenario, messages, lang) : [];
   const question = key ? scenario.steps[key]?.replayQuestion ?? strings.reflect : null;
+  const name = contactName(scenario, lang);
   const praise = early ? strings.early : result.trust === "no_trust" ? strings.ignored : strings.wellDone;
 
   useEffect(() => {
@@ -51,37 +53,40 @@ export function ReplayScreen({ scenario, result, messages, lang, onNext }: Props
   }, [revealed]);
 
   return (
-    <section className="sv-review">
-      <p className="sv-caption">{strings.replay[lang]}</p>
-      <h1 tabIndex={-1} ref={heading}>{strings[result.truth][lang]}</h1>
-      <ol className="sv-thread" ref={thread} tabIndex={0} aria-label={strings.conversation[lang]}>
-        {messages.map((message, i) => {
-          const flagged = key !== null && message.stepId === key;
-          return (
-            <li key={i} ref={flagged ? marker : null} className={flagged ? "flagged" : message.from}>
-              <span className="sr-only">{message.from === "user" ? strings.self[lang] : scenario.caller[lang]}: </span>
-              {flagged && <strong>{strings.stopHere[lang]}</strong>}
-              {message.text}
-            </li>
-          );
-        })}
-      </ol>
-      <h2>{question ? question[lang] : praise[lang]}</h2>
-      {lines.length > 0 && (
-        <aside>
-          <strong>{strings.avoided[lang]}</strong>
-          <p>{strings.hypothetical[lang]}</p>
-          {lines.map((line, i) => <blockquote key={i}>“{line}”</blockquote>)}
-        </aside>
-      )}
-      {question && !revealed ? (
-        <button onClick={() => setRevealed(true)}>{strings.reveal[lang]}</button>
-      ) : (
-        <>
-          <p ref={explanation} tabIndex={-1}>{scenario.debrief[lang]}</p>
-          <button onClick={onNext}>{strings.showResult[lang]}</button>
-        </>
-      )}
+    <section className="page replay">
+      <div className={`verdict ${result.truth}`}>
+        <Icon name={result.truth === "scam" ? "warn" : "check"} />
+        <h1 tabIndex={-1} ref={heading}>{strings[result.truth][lang]}</h1>
+      </div>
+      <div className="past">
+        <p className="past-name">{name} · {strings.replay[lang]}</p>
+        <ol ref={thread} tabIndex={0} aria-label={strings.conversation[lang]}>
+          {messages.map((message, i) => {
+            const flagged = key !== null && message.stepId === key;
+            const show = flagged || (early && i === messages.length - 1);
+            return (
+              <li key={i} ref={show ? marker : null} className={flagged ? "caller flagged" : message.from}>
+                <span className="sr-only">{message.from === "user" ? strings.self[lang] : name}: </span>
+                {flagged && <strong><Icon name="warn" />{strings.stopHere[lang]}</strong>}
+                {message.text}
+              </li>
+            );
+          })}
+          {lines.length > 0 && <li className="note">{strings.avoided[lang]}</li>}
+          {lines.map((line) => <li key={line} className="caller unsaid">{line}</li>)}
+        </ol>
+      </div>
+      <div className="card">
+        <h2>{question ? question[lang] : praise[lang]}</h2>
+        {question && !revealed ? (
+          <button className="primary" onClick={() => setRevealed(true)}>{strings.reveal[lang]}</button>
+        ) : (
+          <>
+            <p ref={explanation} tabIndex={-1}>{scenario.debrief[lang]}</p>
+            <button className="primary" onClick={onNext}>{strings.showResult[lang]}</button>
+          </>
+        )}
+      </div>
     </section>
   );
 }
