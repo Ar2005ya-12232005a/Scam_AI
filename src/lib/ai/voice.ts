@@ -47,7 +47,8 @@ export async function speakLine(scenarioId: string, lineId: string, line: string
   if (!limiter.allow("voice")) return null;
 
   try {
-    const response = await new GoogleGenAI({ apiKey }).models.generateContent({
+    // Voices only exist on v1beta; the library uses v1 unless told.
+    const response = await new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } }).models.generateContent({
       model: process.env.GEMINI_TTS_MODEL?.trim() || DEFAULT_MODEL,
       contents: [{ role: "user", parts: [{ text: line, speechMetadata: { style: STYLE } }] }],
       config: {
