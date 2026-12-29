@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { generateReply } from "@/lib/ai";
 import { guessReply } from "@/lib/ai/guess";
+import { passFor } from "@/lib/ai/voice";
 import { advance, resolvePath } from "@/lib/engine";
 import { findSecret } from "@/lib/secrets";
 import type { AiReply, TurnResponse } from "@/lib/types";
@@ -18,7 +19,8 @@ const requestSchema = z.object({
   ]),
 });
 
-const answer = (body: TurnResponse) => Response.json(body);
+/** `pass` lets the caller say this line through /api/voice. */
+const answer = (body: TurnResponse & { pass?: string }) => Response.json(body);
 const badRequest = () => Response.json({ error: "Bad request" }, { status: 400 });
 
 export async function POST(request: Request) {
@@ -54,12 +56,14 @@ export async function POST(request: Request) {
     if (next.status === "ended") {
       return answer({ status: "ended", reply: ai.kind, endedBy: next.endedBy });
     }
+    const line = ai.line ?? next.step.line[lang];
     return answer({
       status: "next",
       reply: ai.kind,
       stepId: next.step.id,
-      line: ai.line ?? next.step.line[lang],
+      line,
       source: ai.line ? "ai" : "script",
+      pass: scenario.channel === "call" ? passFor(line, lang) : undefined,
     });
   } catch {
     return badRequest();

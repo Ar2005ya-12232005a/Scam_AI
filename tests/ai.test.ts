@@ -45,6 +45,23 @@ afterEach(() => {
 });
 
 describe("generateReply", () => {
+  it("asks a second time when the first request stalls, and uses that answer", async () => {
+    vi.useFakeTimers();
+    generateContent.mockReturnValueOnce(new Promise(() => {}));
+    mockModelJson({ kind: "question" });
+    const promise = generateReply(makeInput());
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await promise).toEqual({ kind: "question" });
+    expect(generateContent).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks the second model at once when the first fails", async () => {
+    generateContent.mockRejectedValueOnce(new Error("quota"));
+    mockModelJson({ kind: "resist" });
+    expect(await generateReply(makeInput())).toEqual({ kind: "resist" });
+    expect(generateContent.mock.calls.map(([arg]) => arg.model)).toEqual(["gemini-test-model", "gemini-3.1-flash-lite"]);
+  });
+
   it("returns null immediately when GEMINI_API_KEY is missing", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     expect(await generateReply(makeInput())).toBeNull();
@@ -113,20 +130,21 @@ describe("generateReply", () => {
     expect(callArg.contents).toContain(kycGenuine.steps.reminder.line.en);
   });
 
-  it("returns null when the model takes longer than 4 seconds", async () => {
+  it("returns null when the model takes longer than 6 seconds", async () => {
     vi.useFakeTimers();
-    generateContent.mockImplementationOnce(
+    generateContent.mockImplementation(
       () => new Promise(() => {
         // never resolves
       }),
     );
 
     const promise = generateReply(makeInput());
-    await vi.advanceTimersByTimeAsync(4_001);
+    await vi.advanceTimersByTimeAsync(6_001);
 
     expect(await promise).toBeNull();
     const callArg = generateContent.mock.calls[0][0];
     expect(callArg.config.abortSignal.aborted).toBe(true);
+    generateContent.mockReset();
   });
 
   it("returns null and never throws when the SDK rejects", async () => {
