@@ -37,9 +37,14 @@ export function ChatScreen({ scenario, lang, onEnd }: Props) {
     const active = request.current;
     const view = window.visualViewport;
     const resize = () => {
-      if (!view || !panel.current) return;
-      panel.current.style.height = view.height + "px";
+      // Pinch-zoom also shrinks the visual viewport, but must not squash the chat.
+      if (!view || !panel.current || view.scale > 1.01) return;
+      const height = view.height + "px";
       panel.current.style.top = view.offsetTop + "px";
+      if (panel.current.style.height === height) return;
+      panel.current.style.height = height;
+      // Keep the newest message in sight when the keyboard opens.
+      if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
     };
     resize();
     view?.addEventListener("resize", resize);

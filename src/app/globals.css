@@ -104,3 +104,15 @@ body {
   flex: 0 1 auto;
   max-height: 52%;
 }
+
+/* Little height left, as when the keyboard is open: keep the text box and both exits in view. */
+.sv-chat { container-type: size; }
+@container (max-height: 460px) {
+  .sv-chat header { padding: 5px 14px; }
+  .sv-chat h1 { font-size: 18px; line-height: 1.2; }
+  .sv-chat ol { min-height: 56px; padding-block: 6px; }
+  .sv-actions { flex-shrink: 0; max-height: 34cqh; padding-bottom: 0; }
+  .sv-actions form { position: sticky; bottom: 0; padding-block: 4px 8px; background: var(--paper); }
+  .sv-chat footer { grid-template-columns: 1fr 1fr; padding-block: 6px; }
+  .sv-chat footer button { padding: 4px 8px; line-height: 1.2; }
+}
