@@ -159,10 +159,13 @@ body {
 .sv-ring button { background: #f3f0e7; color: #1f1f1d; padding: 14px 5px; }
 .sv-ring button:first-child { background: #b00000; border: 1px solid #ffb0aa; color: white; }
 .sv-call header span { max-width: 10ch; font-variant-numeric: tabular-nums; text-align: right; }
-.sv-subtitle { min-height: 0; flex: 1 1 38%; overflow-y: auto; padding: 12px 16px; font-size: 21px; }
+.sv-subtitle { min-height: 0; flex: 1 1 0; overflow-y: auto; padding: 12px 16px; font-size: 21px; }
 .sv-sound { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding-inline: 14px; }
 .sv-sound button { text-decoration: underline; flex: none; }
-.sv-call .sv-actions { max-height: 35%; }
+/* All three replies should show without scrolling on a small phone. */
+.sv-call .sv-actions { max-height: 48%; }
+.sv-call footer { grid-template-columns: 1fr 1fr; }
+.sv-call footer button { padding: 8px 6px; line-height: 1.2; }
 @container (max-height: 500px) {
   .sv-call .sv-actions { max-height: 26cqh; }
   .sv-subtitle { padding-block: 4px; font-size: 18px; }

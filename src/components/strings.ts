@@ -8,7 +8,7 @@ export const strings = {
   answer: { en: "Answer", hi: "कॉल उठाएँ" },
   decline: { en: "Decline", hi: "कॉल काटें" },
   privacy: { en: "This simulated call uses no camera or microphone.", hi: "इस अभ्यास में कैमरा या माइक इस्तेमाल नहीं होता।" },
-  subtitles: { en: "Audio unavailable. Follow the subtitles.", hi: "आवाज़ उपलब्ध नहीं है। नीचे दिए शब्द पढ़ें।" },
+  subtitles: { en: "Audio unavailable. Follow the subtitles.", hi: "आवाज़ उपलब्ध नहीं है। ऊपर लिखे शब्द पढ़ें।" },
   repeat: { en: "Play again", hi: "फिर सुनें" },
   home: { en: "Back to practice", hi: "अभ्यास पर लौटें" },
   parent: { en: "Share my results", hi: "अपने नतीजे साझा करें" },
