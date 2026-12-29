@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
 import { audioUrl } from "../src/lib/audio";
-import type { Lang, Scenario } from "../src/lib/types";
+import type { Lang } from "../src/lib/types";
 import { scenarios } from "../src/scenarios";
 
 const TTS_MODEL = "gemini-3.8-flash-lite-tts";
@@ -11,16 +11,9 @@ const LANGS: Lang[] = ["hi", "en"];
 const MAX_RETRIES = 5;
 const BASE_RETRY_MS = 2_000;
 
-const VOICES: Record<Scenario["truth"], { voice: string; style: string }> = {
-  scam: {
-    voice: "Alnilam",
-    style: "firm, serious, authoritative phone call",
-  },
-  genuine: {
-    voice: "Sulafat",
-    style: "calm, polite, reassuring phone call",
-  },
-};
+/** Every caller sounds the same, so the voice never reveals who is real before the replay. */
+const VOICE = "Alnilam";
+const STYLE = "clear, professional, natural phone call";
 
 function parseArgs(argv: string[]): { force: boolean; onlyScenario: string | null } {
   let force = false;
@@ -49,13 +42,7 @@ function isRateLimitError(error: unknown): boolean {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function synthesizeToWav(
-  ai: GoogleGenAI,
-  text: string,
-  truth: Scenario["truth"],
-): Promise<Buffer> {
-  const { voice, style } = VOICES[truth];
-
+async function synthesizeToWav(ai: GoogleGenAI, text: string): Promise<Buffer> {
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
     try {
       const interaction = await ai.interactions.create({
@@ -67,14 +54,14 @@ async function synthesizeToWav(
               {
                 type: "text",
                 text,
-                annotations: [{ type: "speech_metadata", style }],
+                annotations: [{ type: "speech_metadata", style: STYLE }],
               },
             ],
           },
         ],
         response_format: { type: "audio", mime_type: "audio/wav" },
         generation_config: {
-          speech_config: [{ voice }],
+          speech_config: [{ voice: VOICE }],
         },
       });
 
@@ -136,7 +123,7 @@ async function main() {
         }
 
         console.log(`make ${relUrl}`);
-        const wav = await synthesizeToWav(ai, step.line[lang], scenario.truth);
+        const wav = await synthesizeToWav(ai, step.line[lang]);
         await mkdir(path.dirname(outPath), { recursive: true });
         await writeFile(outPath, wav);
         created += 1;
