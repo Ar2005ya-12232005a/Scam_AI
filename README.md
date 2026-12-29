@@ -33,7 +33,8 @@ npm run build
 | Branching, scoring, next round | `src/lib/engine/` |
 | Secret check, before anything is sent | `src/lib/secrets.ts` |
 | AI replies | `src/lib/ai/` |
-| Caller recordings | `public/audio/`, made with `scripts/record-voices.py` |
+| Live caller voices | `src/lib/ai/voice.ts` and `src/components/speaker.ts` |
+| Caller recordings | `public/audio/`: openings from `scripts/record-openings.py`, backups from `scripts/record-voices.py` |
 | Family sharing | `src/lib/family/` |
 | Screens | `src/components/` |
 

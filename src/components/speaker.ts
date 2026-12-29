@@ -1,5 +1,5 @@
-import { audioUrl } from "@/lib/audio";
-import type { Lang } from "@/lib/types";
+import { audioUrl, openingUrl, voices } from "@/lib/audio";
+import type { Lang, Step } from "@/lib/types";
 
 const SILENCE = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQQAAAAAAAAA";
 /** How long the caller may take to "pick up" while the first line loads. */
@@ -8,36 +8,77 @@ const NEXT_WAIT_MS = 5000;
 
 const wait = (ms: number) => new Promise<null>((resolve) => window.setTimeout(() => resolve(null), ms));
 
+/** Words ready to be said. With no url, the phone's own voice reads them. */
+export interface Sound {
+  text: string;
+  url: string | null;
+}
+
 export interface Speaker {
   /** Call inside a tap: phones only allow sound that starts from one. */
   unlock(): void;
-  prepare(lineIds: string[]): void;
+  /** Gets the first line ready while the phone rings. */
+  prepare(first: Step): void;
+  /** Gets a step ready to say: live in these words, or else as written in the script. */
+  find(step: Step, words: string, pass?: string): Promise<Sound>;
+  filler(id: "_hello" | "_pause", text: string): Promise<Sound>;
+  isLive(): boolean;
   /** Resolves when the line is over. "silent" means nothing could be heard. */
-  say(lineId: string, text: string): Promise<"spoken" | "silent" | "stopped">;
+  play(sound: Sound): Promise<"spoken" | "silent" | "stopped">;
   stop(): void;
 }
 
-/** One caller's voice: our recording when it loads, otherwise the phone's own. */
+/**
+ * One caller. Live, they answer in whatever words they are given. If that is off or
+ * breaks, they carry on with our recordings of the script, then the phone's voice.
+ */
 export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
   const player = new Audio();
-  const lines = new Map<string, Promise<string | null>>();
+  const files = new Map<string, Promise<string | null>>();
+  const voice = voices[Math.floor(Math.random() * voices.length)];
   const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
-  /** Decided on the first line and then kept, so the caller never changes voice. */
-  let source: "recording" | "phone" | null = null;
+  /** Decided on the first line. It only ever steps down, when a voice stops working. */
+  let source: "live" | "recording" | "phone" | null = null;
+  let liveReady: Promise<boolean> | null = null;
   let turn = 0;
   let cancel: (() => void) | null = null;
 
   synth?.getVoices(); // Some browsers only start loading voices when asked.
 
-  function load(lineId: string): Promise<string | null> {
-    let line = lines.get(lineId);
-    if (!line) {
-      line = fetch(audioUrl(scenarioId, lineId, lang))
-        .then(async (response) => (response.ok ? URL.createObjectURL(await response.blob()) : null))
-        .catch(() => null);
-      lines.set(lineId, line);
+  function load(url: string, init?: RequestInit): Promise<string | null> {
+    return fetch(url, init)
+      .then(async (response) => (response.ok ? URL.createObjectURL(await response.blob()) : null))
+      .catch(() => null);
+  }
+
+  function file(url: string): Promise<string | null> {
+    let loading = files.get(url);
+    if (!loading) {
+      loading = load(url);
+      files.set(url, loading);
     }
-    return line;
+    return loading;
+  }
+
+  function askLive(): Promise<boolean> {
+    liveReady ??= fetch("/api/voice").then(async (r) => r.ok && (await r.json()).ready === true).catch(() => false);
+    return liveReady;
+  }
+
+  async function opening(step: Step): Promise<Sound> {
+    const text = step.line[lang];
+    const live = askLive().then((ready) => (ready ? file(openingUrl(voice, scenarioId, lang)) : null));
+    const url = await Promise.race([live, wait(FIRST_WAIT_MS)]);
+    if (url) source = "live";
+    return url ? { text, url } : recording(step);
+  }
+
+  async function recording(step: Step): Promise<Sound> {
+    const text = step.line[lang];
+    if (source === "phone") return { text, url: null };
+    const url = await Promise.race([file(audioUrl(scenarioId, step.id, lang)), wait(NEXT_WAIT_MS)]);
+    source = url ? "recording" : "phone";
+    return { text, url };
   }
 
   function playFile(url: string): Promise<boolean> {
@@ -100,20 +141,34 @@ export function createSpeaker(scenarioId: string, lang: Lang): Speaker {
       player.play().catch(() => {});
       synth?.speak(new SpeechSynthesisUtterance(" "));
     },
-    prepare(lineIds) {
-      if (source !== "phone") lineIds.forEach((id) => void load(id));
+    isLive: () => source === "live",
+    prepare(first) {
+      void askLive().then((ready) => {
+        void file(ready ? openingUrl(voice, scenarioId, lang) : audioUrl(scenarioId, first.id, lang));
+        if (ready) for (const id of ["_hello", "_pause"]) void file(openingUrl(voice, id, lang));
+      });
     },
-    async say(lineId, text) {
+    async find(step, words, pass) {
+      if (source === null) return opening(step);
+      if (source === "live" && pass) {
+        const url = await Promise.race([
+          load("/api/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ line: words, lang, voice, pass }) }),
+          wait(NEXT_WAIT_MS),
+        ]);
+        if (url) return { text: words, url };
+      }
+      // The phone can read any words, but our recordings only have the script.
+      return source === "phone" ? { text: words, url: null } : recording(step);
+    },
+    async filler(id, text) {
+      if (source === "phone") return { text, url: null };
+      const url = source === "live" ? openingUrl(voice, id, lang) : audioUrl(scenarioId, id, lang);
+      return { text, url: await Promise.race([file(url), wait(NEXT_WAIT_MS)]) };
+    },
+    async play({ text, url }) {
       stop();
       const mine = turn;
-      if (source !== "phone") {
-        const url = await Promise.race([load(lineId), wait(source ? NEXT_WAIT_MS : FIRST_WAIT_MS)]);
-        if (mine !== turn) return "stopped";
-        source ??= url ? "recording" : "phone";
-        if (url && await playFile(url)) return mine === turn ? "spoken" : "stopped";
-        if (mine !== turn) return "stopped";
-      }
-      const ok = await speakOnPhone(text);
+      const ok = (url !== null && await playFile(url)) || (mine === turn && await speakOnPhone(text));
       if (mine !== turn) return "stopped";
       return ok ? "spoken" : "silent";
     },

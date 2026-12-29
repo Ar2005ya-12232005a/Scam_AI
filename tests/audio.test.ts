@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { audioUrl, fillers } from "@/lib/audio";
+import { audioUrl, fillers, openingUrl, pause, voices } from "@/lib/audio";
 import type { Text } from "@/lib/types";
 import { scenarios } from "@/scenarios";
 
@@ -15,5 +15,14 @@ describe("caller recordings", () => {
   it("exist for every line in both languages, and say the current words", () => {
     expect(lines.filter(({ url }) => !existsSync("public" + url)).map(({ url }) => url)).toEqual([]);
     expect(lines.filter(({ url, text }) => recorded[url] !== text).map(({ url }) => url)).toEqual([]);
+  });
+
+  it("let every live voice open every call, so a voice never reveals who is real", () => {
+    const openings: Record<string, string> = JSON.parse(readFileSync("public/audio/openings/lines.json", "utf8"));
+    const first = [...calls.map((s): [string, Text] => [s.id, s.steps[s.start].line]), ...Object.entries({ ...fillers, _pause: pause })];
+    for (const voice of voices) for (const [id, line] of first) for (const lang of ["en", "hi"] as const) {
+      expect(existsSync("public" + openingUrl(voice, id, lang)), `${voice} ${id} ${lang}`).toBe(true);
+      expect(openings[`${voice}/${id}.${lang}.mp3`]).toBe(line[lang]);
+    }
   });
 });

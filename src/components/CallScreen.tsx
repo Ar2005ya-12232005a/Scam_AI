@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { fillers } from "@/lib/audio";
+import { fillers, pause } from "@/lib/audio";
 import { findSecret } from "@/lib/secrets";
-import type { PathEntry, Step } from "@/lib/types";
+import type { PathEntry, ReplyKind, Step } from "@/lib/types";
 import { contactName, hidden, type Message, type RoundProps } from "./contact";
 import { Icon } from "./icons";
 import { canListen, listen } from "./listen";
-import { answerTo, follow, type Answer } from "./reply";
+import { answerTo } from "./reply";
 import { startRinging } from "./ringtone";
 import { Sheet } from "./Sheet";
-import { createSpeaker, type Speaker } from "./speaker";
+import { createSpeaker, type Sound, type Speaker } from "./speaker";
 import { strings } from "./strings";
 
 type Phase = "ringing" | "speaking" | "listening" | "thinking" | "over";
@@ -16,12 +16,16 @@ type Phase = "ringing" | "speaking" | "listening" | "thinking" | "over";
 const AGAIN = /\b(?:repeat|say (?:that|it) again|come again|pardon|can'?t hear|didn'?t hear|louder)\b|फिर से (?:बोल|कह|बता)|दोबारा|दुबारा|सुनाई नहीं|क्या कहा/i;
 /** After this many silences in a row, offer the keyboard. */
 const MAX_SILENCES = 2;
+/** A longer wait than this gets a "one second" from the caller. */
+const PAUSE_AFTER_MS = 1800;
 const readingTime = (line: string) => 1500 + line.length * 55;
 
 export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundProps & { onCancel: () => void }) {
   const [phase, setPhase] = useState<Phase>("ringing");
   const [seconds, setSeconds] = useState(0);
   const [step, setStep] = useState<Step>(scenario.steps[scenario.start]);
+  /** The caller's words, which may differ from the script. */
+  const [line, setLine] = useState(step.line[lang]);
   const [captions, setCaptions] = useState(false);
   const [byHand, setByHand] = useState(false);
   const [typed, setTyped] = useState("");
@@ -30,7 +34,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
   const talk = useRef<HTMLParagraphElement>(null);
   /** The call runs across timers and callbacks, so its story lives here and not in state. */
   const call = useRef({
-    path: [] as PathEntry[], messages: [] as Message[], step, turn: 0, silences: 0, byHand: false,
+    path: [] as PathEntry[], messages: [] as Message[], step, sound: null as Sound | null, turn: 0, silences: 0, byHand: false,
     stopListening: () => {}, speaker: null as Speaker | null,
   });
   const answered = phase !== "ringing";
@@ -39,7 +43,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     const now = call.current;
     const speaker = createSpeaker(scenario.id, lang);
     now.speaker = speaker;
-    speaker.prepare([scenario.start]);
+    speaker.prepare(scenario.steps[scenario.start]);
     const hush = () => { if (document.hidden) speaker.stop(); };
     window.addEventListener("pagehide", hush);
     return () => {
@@ -59,21 +63,19 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
 
   useEffect(() => {
     if (talk.current) talk.current.scrollTop = 0;
-  }, [step, captions]);
+  }, [line, captions]);
 
-  async function speak(next: Step, lineId = next.id, line = next.line[lang]) {
+  async function speak(sound: Sound) {
     const now = call.current;
     const turn = ++now.turn;
     now.stopListening();
     setPhase("speaking");
-    // While they talk, get every possible next line ready, so replies come at once.
-    now.speaker?.prepare([...next.choices.map((c) => c.next).filter((id) => id !== "end"), "_hello"]);
-    const heard = await now.speaker?.say(lineId, line);
+    const heard = await now.speaker?.play(sound);
     if (turn !== now.turn) return;
     if (heard === "silent") {
       setCaptions(true);
       setNotice("noVoice");
-      await new Promise((resolve) => window.setTimeout(resolve, readingTime(line)));
+      await new Promise((resolve) => window.setTimeout(resolve, readingTime(sound.text)));
       if (turn !== now.turn) return;
     }
     hear();
@@ -96,7 +98,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
         now.silences += 1;
         if (reason === "blocked") switchToKeyboard("micBlocked");
         else if (now.silences > MAX_SILENCES) switchToKeyboard("typeInstead");
-        else void speak(now.step, "_hello", fillers._hello[lang]);
+        else void now.speaker?.filler("_hello", fillers._hello[lang]).then((sound) => { if (turn === now.turn) void speak(sound); });
       },
     });
   }
@@ -121,10 +123,10 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
 
   function transcript(text: string): Message[] {
     const now = call.current;
-    return [...now.messages, { from: "caller", text: now.step.line[lang], stepId: now.step.id }, { from: "user", text }];
+    return [...now.messages, { from: "caller", text: now.sound?.text ?? now.step.line[lang], stepId: now.step.id }, { from: "user", text }];
   }
 
-  async function reply(text: string, understood?: Answer) {
+  async function reply(text: string, chosen?: ReplyKind) {
     const now = call.current;
     now.stopListening();
     now.silences = 0;
@@ -137,30 +139,53 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
       onSecret(now.path, transcript(hidden(secret, lang)), now.step, secret);
       return;
     }
-    if (!understood && AGAIN.test(text)) return void speak(now.step);
+    if (!chosen && now.sound && AGAIN.test(text)) return void speak(now.sound);
     const turn = ++now.turn;
     now.speaker?.stop();
     setPhase("thinking");
-    const answer = understood ?? await answerTo(scenario, now.step, lang, now.path, text);
-    if (turn !== now.turn) return;
+    let pausing: Promise<unknown> | undefined;
+    let waiting = true;
+    const pauseTimer = window.setTimeout(() => {
+      if (now.speaker?.isLive()) pausing = now.speaker.filler("_pause", pause[lang]).then((sound) => (waiting ? now.speaker?.play(sound) : undefined));
+    }, PAUSE_AFTER_MS);
+    const answer = await answerTo(scenario, now.step, lang, now.path, text, chosen);
+    if (turn !== now.turn) { waiting = false; return window.clearTimeout(pauseTimer); }
     now.messages = transcript(text);
     now.path = [...now.path, { stepId: now.step.id, reply: answer.reply }];
     if (answer.status === "ended") {
+      waiting = false;
+      window.clearTimeout(pauseTimer);
+      now.speaker?.stop();
       setPhase("over");
       onEnd(now.path, now.messages);
       return;
     }
     now.step = answer.step;
+    now.sound = null;
     setStep(answer.step);
-    // Calls keep to the written line: it matches the recorded voice, and needs no waiting.
-    void speak(answer.step);
+    const finding = ++now.turn;
+    const sound = await now.speaker?.find(answer.step, answer.line, answer.pass);
+    waiting = false;
+    window.clearTimeout(pauseTimer);
+    await pausing;
+    if (!sound || finding !== now.turn) return;
+    begin(sound);
   }
 
-  function answer() {
+  function begin(sound: Sound) {
+    call.current.sound = sound;
+    setLine(sound.text);
+    void speak(sound);
+  }
+
+  async function answer() {
     const now = call.current;
     now.speaker?.unlock();
     if (!canListen()) switchToKeyboard("micBlocked");
-    void speak(now.step);
+    setPhase("speaking");
+    const turn = ++now.turn;
+    const sound = await now.speaker?.find(now.step, now.step.line[lang]);
+    if (sound && turn === now.turn) begin(sound);
   }
 
   function hangUp() {
@@ -208,7 +233,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
       ) : (
         <>
           <p className="wa-turn" role="status">{phase === "listening" && !byHand && <><Icon name="mic" />{strings.yourTurn[lang]}</>}</p>
-          {captions && <p ref={talk} className="wa-caption" tabIndex={0}>{step.line[lang]}</p>}
+          {captions && <p ref={talk} className="wa-caption" tabIndex={0}>{line}</p>}
           {notice && phase !== "over" && <p className="wa-silent" role="status">{strings[notice][lang]}</p>}
           {byHand && phase !== "over" && (
             <form onSubmit={submit}>
@@ -231,7 +256,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
         <Sheet title={strings.needHelp[lang]} onClose={() => setHelping(false)}>
           <p>{strings.helpHow[lang]}</p>
           {step.choices.map((choice) => (
-            <button key={choice.kind} onClick={() => void reply(choice.text[lang], follow(scenario, step, lang, choice.kind))}>{choice.text[lang]}</button>
+            <button key={choice.kind} onClick={() => void reply(choice.text[lang], choice.kind)}>{choice.text[lang]}</button>
           ))}
         </Sheet>
       )}
