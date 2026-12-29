@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { audioUrl } from "@/lib/audio";
 import { advance } from "@/lib/engine";
 import type { Lang, PathEntry, ReplyKind, Scenario, Step } from "@/lib/types";
-import type { Message } from "./ChatScreen";
+import { contactName, type Message } from "./ChatScreen";
+import { Icon } from "./icons";
+import { startRinging } from "./ringtone";
+import { Sheet } from "./Sheet";
 import { strings } from "./strings";
 
 interface Props {
@@ -19,13 +22,14 @@ export function CallScreen({ scenario, lang, onCancel, onEnd }: Props) {
   const [path, setPath] = useState<PathEntry[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [silent, setSilent] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const player = useRef<HTMLAudioElement>(null);
   const subtitle = useRef<HTMLParagraphElement>(null);
   const choices = useRef<HTMLDivElement>(null);
   const locked = useRef(false);
 
   useEffect(() => {
-    if (!answered) return;
+    if (!answered) return startRinging();
     const started = Date.now();
     const id = window.setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
     const audio = player.current;
@@ -83,41 +87,51 @@ export function CallScreen({ scenario, lang, onCancel, onEnd }: Props) {
   }
 
   const time = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":");
+  const name = contactName(scenario, lang);
+  // "Unknown number · Video call" also says what kind of call it is.
+  const kind = scenario.caller[lang].split("·")[1]?.trim();
+  const isVideo = scenario.caller.en.includes("Video");
+
   return (
-    <section className="sv-chat sv-call">
+    <section className="wa wa-call">
       <audio ref={player} preload="none" onError={() => setSilent(true)} />
+      <header>
+        <h1>{name}</h1>
+        <p>{answered ? <>{strings.practice[lang]} · <time>{time}</time></> : <>{kind} · {strings.practice[lang]}</>}</p>
+      </header>
       {!answered ? (
-        <div className="sv-ring">
-          <p>{strings.incoming[lang]}</p>
-          <svg aria-hidden="true" viewBox="0 0 80 80" width="106" height="106">
-            <circle cx="40" cy="40" r="40" fill="#f3f0e7"/>
-            <path d="M21 19h10l5 13-7 6q5 9 14 14l6-7 13 5v10q-1 5-9 4C36 61 19 44 16 27q-1-8 5-8" fill="#1f1f1d"/>
-          </svg>
-          <h1>{scenario.caller[lang]}</h1>
-          <p>{strings.privacy[lang]}</p>
-          <div>
-            <button onClick={onCancel}>{strings.decline[lang]}</button>
-            <button onClick={() => { lock(); setAnswered(true); play(step); }}>{strings.answer[lang]}</button>
+        <>
+          <span className="wa-face wa-ringing"><Icon name="person" /></span>
+          <p className="wa-privacy">{strings.privacy[lang]}</p>
+          <div className="wa-ring">
+            <button onClick={onCancel}><span className="wa-no"><Icon name="hangup" /></span>{strings.decline[lang]}</button>
+            <button onClick={() => { lock(); setAnswered(true); play(step); }}>
+              <span className="wa-yes"><Icon name={isVideo ? "video" : "phone"} /></span>{strings.answer[lang]}
+            </button>
           </div>
-        </div>
+        </>
       ) : (
         <>
-          <header><h1>{scenario.caller[lang]}</h1><span>{strings.practice[lang]} {time}</span></header>
-          <p ref={subtitle} className="sv-subtitle" aria-live="polite" tabIndex={0}>{step.line[lang]}</p>
-          <div className="sv-sound">
-            {silent && <span role="status">{strings.subtitles[lang]}</span>}
-            <button onClick={() => play(step)}>{strings.repeat[lang]}</button>
-          </div>
-          <div className="sv-actions" role="group" aria-label={strings.replies[lang]} ref={choices}>
+          <span className="wa-face"><Icon name="person" /></span>
+          <p ref={subtitle} className="wa-caption" aria-live="polite" tabIndex={0}>{step.line[lang]}</p>
+          {silent && <p className="wa-silent" role="status">{strings.subtitles[lang]}</p>}
+          <div className="wa-say" role="group" aria-label={strings.replies[lang]} ref={choices}>
             {step.choices.map(choice => (
               <button key={choice.kind} onClick={() => respond(choice.kind, choice.text[lang])}>{choice.text[lang]}</button>
             ))}
           </div>
           <footer>
-            <button onClick={() => respond("stop", strings.stop[lang])}>{strings.stop[lang]}</button>
-            <button onClick={() => respond("verify", strings.verify[lang])}>{strings.verify[lang]}</button>
+            <button onClick={() => play(step)}><span><Icon name="speaker" /></span>{strings.repeat[lang]}</button>
+            <button onClick={() => { if (!locked.current) setLeaving(true); }}><span className="wa-no"><Icon name="hangup" /></span>{strings.hangUp[lang]}</button>
           </footer>
         </>
+      )}
+      {leaving && (
+        <Sheet title={strings.afterCall[lang]} onClose={() => setLeaving(false)}>
+          <button onClick={() => respond("verify", strings.verify[lang])}>{strings.verify[lang]}</button>
+          <button onClick={() => respond("stop", strings.stop[lang])}>{strings.stop[lang]}</button>
+          <button onClick={() => setLeaving(false)}>{strings.stayCall[lang]}</button>
+        </Sheet>
       )}
     </section>
   );
