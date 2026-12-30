@@ -18,7 +18,7 @@ import { strings } from "./strings";
 type Phase = "ringing" | "speaking" | "listening" | "thinking" | "over";
 
 const AGAIN = /\b(?:repeat|say (?:that|it) again|come again|pardon|can'?t hear|didn'?t hear|louder)\b|फिर से (?:बोल|कह|बता)|दोबारा|दुबारा|सुनाई नहीं|क्या कहा/i;
-/** After this many silences in a row, offer the keyboard. */
+/** After this many silences in a row, offer the keyboard too, and keep listening. */
 const MAX_SILENCES = 2;
 /** A longer wait than this gets a "one second" from the caller. */
 const PAUSE_AFTER_MS = 2500;
@@ -105,7 +105,10 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
         }
         now.silences += 1;
         if (reason === "blocked") switchToKeyboard("micBlocked");
-        else if (now.silences > MAX_SILENCES) switchToKeyboard("typeInstead");
+        else if (now.silences > MAX_SILENCES) {
+          setNotice("typeInstead");
+          hear();
+        }
         else void now.speaker?.filler("_hello", fillers._hello[lang]).then((sound) => { if (turn === now.turn) void speak(sound); });
       },
     });
@@ -129,6 +132,12 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     if (phase === "listening") hear();
   }
 
+  /** Typing means they have stopped trying to speak, so a noise must not answer for them. */
+  function type(text: string) {
+    if (!call.current.byHand) switchToKeyboard(null);
+    setTyped(text);
+  }
+
   /** The last thing the caller said. */
   const spoken = (now: typeof call.current): Message => ({ from: "caller", text: now.sound?.text ?? now.step.line[lang], stepId: now.step.id });
 
@@ -141,6 +150,7 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
     const now = call.current;
     now.stopListening();
     now.silences = 0;
+    setNotice((was) => (was === "typeInstead" ? null : was));
     setTyped("");
     setHelping(false);
     const gaveCode = now.sms && saysCode(text, code);
@@ -269,10 +279,10 @@ export function CallScreen({ scenario, lang, onCancel, onEnd, onSecret }: RoundP
           <p className="wa-turn" role="status">{phase === "listening" && !byHand && <><Icon name="mic" />{strings.yourTurn[lang]}</>}</p>
           {captions && <p ref={talk} className="wa-caption" tabIndex={0}>{line}</p>}
           {notice && phase !== "over" && <p className="wa-silent" role="status">{strings[notice][lang]}</p>}
-          {byHand && phase !== "over" && (
+          {(byHand || notice === "typeInstead") && phase !== "over" && (
             <form onSubmit={submit}>
               <div className="wa-field">
-                <input value={typed} maxLength={300} autoComplete="off" enterKeyHint="send" onChange={(e) => setTyped(e.target.value)}
+                <input value={typed} maxLength={300} autoComplete="off" enterKeyHint="send" onChange={(e) => type(e.target.value)}
                   placeholder={strings.typeReply[lang]} aria-label={strings.typeReply[lang]} />
               </div>
               <button aria-label={strings.send[lang]} disabled={!typed.trim() || phase === "thinking"}><Icon name="send" /></button>

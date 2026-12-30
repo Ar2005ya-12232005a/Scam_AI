@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/voice/route";
-import { isValidPass, passFor } from "@/lib/ai/voice";
+import { forgetVoice, isValidPass, passFor } from "@/lib/ai/voice";
 
 const line = "Which parcel? The one sent in your name.";
 const fetchMock = vi.fn();
 const ask = (body: object) => POST(new Request("http://localhost/api/voice", { method: "POST", body: JSON.stringify({ line, lang: "en", voice: "sagar", pass: passFor(line, "en") ?? "", ...body }) }));
 
 beforeEach(() => {
+  forgetVoice();
   vi.stubEnv("CARTESIA_API_KEY", "test-key");
   vi.stubGlobal("fetch", fetchMock.mockReset().mockImplementation(async () => new Response("sound")));
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -44,7 +45,35 @@ describe("live voice", () => {
     expect((await ask({})).status).toBe(503);
     expect((await ask({})).status).toBe(503);
     vi.stubEnv("CARTESIA_API_KEY", "");
-    expect(await GET().json()).toEqual({ ready: false });
+    expect(await (await GET()).json()).toEqual({ ready: false });
     expect(passFor(line, "en")).toBeUndefined();
+  });
+
+  const ready = async () => (await (await GET()).json()).ready;
+
+  it("is off for the whole call when the credits have run out, so the voice never changes halfway", async () => {
+    fetchMock.mockImplementation(async () => new Response(null, { status: 402 }));
+    expect(await ready()).toBe(false);
+    expect(await ready()).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1); // Remembered, not asked again.
+  });
+
+  it("asks the voice service once, then trusts it for a while", async () => {
+    expect(await ready()).toBe(true);
+    await ask({});
+    expect(await ready()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2); // The first check and the line itself.
+  });
+
+  it("notices when the credits run out during a call", async () => {
+    expect(await ready()).toBe(true);
+    fetchMock.mockImplementation(async () => new Response(null, { status: 402 }));
+    await ask({});
+    expect(await ready()).toBe(false);
+  });
+
+  it("tries once more when the service is busy", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    expect((await ask({})).status).toBe(200);
   });
 });

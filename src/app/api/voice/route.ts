@@ -11,8 +11,8 @@ const requestSchema = z.object({
 
 export const dynamic = "force-dynamic";
 
-/** Whether callers can speak live. Without a key, calls use our recordings. */
-export const GET = () => Response.json({ ready: canSpeak() });
+/** Whether callers can speak live. Without a key or credits, the whole call uses our recordings. */
+export const GET = async () => Response.json({ ready: await canSpeak() });
 
 /** Says one line that /api/turn or /api/ask wrote. */
 export async function POST(request: Request) {

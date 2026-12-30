@@ -124,6 +124,18 @@ export function HelperScreen({ scenario, result, messages, secret, lang, done, r
       list = written;
       setReview(list);
     }
+    if (list) {
+      // Without her live voice, our recorded words sound far better than the phone reading these.
+      const turn = now.turn;
+      const [first] = list;
+      const url = first?.pass ? await (first.sound ??= now.speaker?.voice(first.text, first.pass) ?? Promise.resolve(null)) : null;
+      if (turn !== now.turn) return;
+      if (!url) {
+        if (first) first.sound = undefined;
+        setReview(null);
+        list = null;
+      }
+    }
     const ask = says(ready ? "ask" : "askTap");
     const heard = list ? await sayReview(list) : await say(own, true);
     if (heard && await say([ask], false) && ready) hear();
