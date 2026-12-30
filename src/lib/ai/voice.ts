@@ -16,29 +16,13 @@ const limiter = createRateLimiter();
 
 const apiKey = () => process.env.CARTESIA_API_KEY?.trim();
 
-/** What the voice service last told this server. Trusted for a while, so we rarely have to ask. */
-const REMEMBER_MS = 10 * 60_000;
-let known: { works: boolean; until: number } | null = null;
-let asking: Promise<boolean> | null = null;
-const remember = (works: boolean) => { known = { works, until: Date.now() + REMEMBER_MS }; };
-export function forgetVoice() { known = null; asking = null; }
+/** How long to believe the voice service when it refuses us, such as when no credits are left. */
+const REFUSED_MS = 10 * 60_000;
+let refusedUntil = 0;
+export function forgetRefusal() { refusedUntil = 0; }
 
-/**
- * Whether callers can speak live. A call that starts live and then loses its voice would change
- * voice halfway, so with no recent answer this makes the service say a few words first.
- */
-export async function canSpeak(): Promise<boolean> {
-  if (!apiKey()) return false;
-  if (known && known.until > Date.now()) return known.works;
-  asking ??= (async () => {
-    const response = await cartesia("Okay, one second.", "en", "sagar").catch(() => null);
-    // Busy is fine: it is speaking for someone else. Anything else unclear is asked again next time.
-    if (response?.ok || response?.status === 429) return true;
-    if (response) console.warn("Live voice off:", response.status);
-    return false;
-  })().finally(() => { asking = null; });
-  return asking;
-}
+/** Whether callers may try to speak live. The first line, made while the phone rings, shows if they really can. */
+export const canSpeak = () => Boolean(apiKey()) && Date.now() >= refusedUntil;
 
 const sign = (key: string, lang: Lang, line: string, expires: string) =>
   createHmac("sha256", key).update(`${expires}\n${lang}\n${line}`).digest("hex");
@@ -73,9 +57,9 @@ async function cartesia(line: string, lang: Lang, voice: Voice | "helper"): Prom
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (response.ok) remember(true);
+  if (response.ok) refusedUntil = 0;
   // Refused: a wrong key, or no credits left. Trying again will not help.
-  else if ([401, 402, 403].includes(response.status)) remember(false);
+  else if ([401, 402, 403].includes(response.status)) refusedUntil = Date.now() + REFUSED_MS;
   return response;
 }
 

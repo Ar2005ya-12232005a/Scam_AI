@@ -67,7 +67,7 @@ export function createSpeaker(scenarioId: string, lang: Lang, player = new Audio
   const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
   /** Decided on the first line. It only ever steps down, when a voice stops working. */
   let source: "live" | "recording" | "phone" | null = null;
-  let liveReady: Promise<boolean> | null = null;
+  let firstLine: Promise<string | null> | null = null;
   let turn = 0;
   let cancel: (() => void) | null = null;
 
@@ -98,15 +98,23 @@ export function createSpeaker(scenarioId: string, lang: Lang, player = new Audio
   const say = (line: string, voice: string, pass: string) =>
     load("/api/voice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ line, lang, voice, pass }) });
 
-  function askLive(): Promise<boolean> {
-    liveReady ??= fetch("/api/voice").then(async (r) => r.ok && (await r.json()).ready === true).catch(() => false);
-    return liveReady;
+  /** The first line, made live like all the others so that they sound alike. Null when the live voice is off. */
+  function liveFirst(step: Step): Promise<string | null> {
+    firstLine ??= fetch(`/api/voice?scenario=${scenarioId}&lang=${lang}`)
+      .then(async (response) => {
+        const { ready, pass } = response.ok ? await response.json() : {};
+        return ready && pass ? say(step.line[lang], voice, pass) : null;
+      })
+      .catch(() => null);
+    return firstLine;
   }
 
   async function opening(step: Step): Promise<Sound> {
     const text = step.line[lang];
-    const live = askLive().then((ready) => (ready ? file(openingUrl(voice, scenarioId, lang)) : null));
-    const url = await Promise.race([live, wait(FIRST_WAIT_MS)]);
+    let late = false;
+    let url = await Promise.race([liveFirst(step), wait(FIRST_WAIT_MS).then(() => { late = true; return null; })]);
+    // Slow is not broken: the same voice said this line for us before, and can go on live after it.
+    if (!url && late) url = await Promise.race([file(openingUrl(voice, scenarioId, lang)), wait(FIRST_WAIT_MS)]);
     if (url) source = "live";
     return url ? { text, url } : recording(step);
   }
@@ -201,9 +209,10 @@ export function createSpeaker(scenarioId: string, lang: Lang, player = new Audio
     },
     isLive: () => source === "live",
     prepare(first) {
-      void askLive().then((ready) => {
-        void file(ready ? openingUrl(voice, scenarioId, lang) : audioUrl(scenarioId, first.id, lang));
-        if (ready) for (const id of ["_hello", "_pause"]) void file(openingUrl(voice, id, lang));
+      void file(openingUrl(voice, scenarioId, lang));
+      void liveFirst(first).then((url) => {
+        if (!url) return void file(audioUrl(scenarioId, first.id, lang));
+        for (const id of ["_hello", "_pause"]) void file(openingUrl(voice, id, lang));
       });
     },
     voice: (words, pass) => Promise.race([say(words, "helper", pass), wait(NEXT_WAIT_MS)]),

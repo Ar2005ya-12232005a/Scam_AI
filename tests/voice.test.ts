@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/voice/route";
-import { forgetVoice, isValidPass, passFor } from "@/lib/ai/voice";
+import { forgetRefusal, isValidPass, passFor } from "@/lib/ai/voice";
+import { scenarios } from "@/scenarios";
 
 const line = "Which parcel? The one sent in your name.";
 const fetchMock = vi.fn();
+const ready = async (query = "") => (await GET(new Request(`http://localhost/api/voice${query}`))).json();
 const ask = (body: object) => POST(new Request("http://localhost/api/voice", { method: "POST", body: JSON.stringify({ line, lang: "en", voice: "sagar", pass: passFor(line, "en") ?? "", ...body }) }));
 
 beforeEach(() => {
-  forgetVoice();
+  forgetRefusal();
   vi.stubEnv("CARTESIA_API_KEY", "test-key");
   vi.stubGlobal("fetch", fetchMock.mockReset().mockImplementation(async () => new Response("sound")));
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -45,31 +47,27 @@ describe("live voice", () => {
     expect((await ask({})).status).toBe(503);
     expect((await ask({})).status).toBe(503);
     vi.stubEnv("CARTESIA_API_KEY", "");
-    expect(await (await GET()).json()).toEqual({ ready: false });
+    expect(await ready()).toEqual({ ready: false });
     expect(passFor(line, "en")).toBeUndefined();
   });
 
-  const ready = async () => (await (await GET()).json()).ready;
-
-  it("is off for the whole call when the credits have run out, so the voice never changes halfway", async () => {
-    fetchMock.mockImplementation(async () => new Response(null, { status: 402 }));
-    expect(await ready()).toBe(false);
-    expect(await ready()).toBe(false);
-    expect(fetchMock).toHaveBeenCalledTimes(1); // Remembered, not asked again.
+  it("lets a caller say their first line live, and nothing else", async () => {
+    const opening = scenarios.find((s) => s.id === "arrest-a")!;
+    const first = opening.steps[opening.start].line;
+    const { ready: on, pass } = await ready("?scenario=arrest-a&lang=hi");
+    expect(on).toBe(true);
+    expect((await ask({ line: first.hi, lang: "hi", pass })).status).toBe(200);
+    expect((await ask({ line: first.en, pass })).status).toBe(403);
+    expect((await ready("?scenario=nobody&lang=hi")).pass).toBeUndefined();
+    expect((await ready("?scenario=kyc-a&lang=hi")).pass).toBeUndefined(); // A chat has no voice.
   });
 
-  it("asks the voice service once, then trusts it for a while", async () => {
-    expect(await ready()).toBe(true);
+  it("is off for the calls after the credits run out, and back once the voice works", async () => {
+    fetchMock.mockImplementationOnce(async () => new Response(null, { status: 402 }));
     await ask({});
-    expect(await ready()).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(2); // The first check and the line itself.
-  });
-
-  it("notices when the credits run out during a call", async () => {
-    expect(await ready()).toBe(true);
-    fetchMock.mockImplementation(async () => new Response(null, { status: 402 }));
+    expect(await ready("?scenario=arrest-a&lang=en")).toEqual({ ready: false });
     await ask({});
-    expect(await ready()).toBe(false);
+    expect((await ready()).ready).toBe(true);
   });
 
   it("tries once more when the service is busy", async () => {

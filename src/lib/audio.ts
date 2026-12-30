@@ -16,8 +16,8 @@ export const voices = ["sagar", "rohan", "sanjay"] as const;
 export type Voice = (typeof voices)[number];
 
 /**
- * A live caller's first line (lineId is the scenario id) or filler, recorded with
- * scripts/record-openings.py so that it plays at once. Later lines are made live.
+ * A live caller's filler, or their first line (lineId is the scenario id) for when the live one
+ * is slow, recorded in the same voices with scripts/record-openings.py so that it plays at once.
  */
 export function openingUrl(voice: Voice, lineId: string, lang: Lang): string {
   return `/audio/openings/${voice}/${lineId}.${lang}.mp3`;

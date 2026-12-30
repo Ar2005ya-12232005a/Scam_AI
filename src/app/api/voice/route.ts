@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { canSpeak, isValidPass, speakLine } from "@/lib/ai/voice";
+import { canSpeak, isValidPass, passFor, speakLine } from "@/lib/ai/voice";
 import { voices } from "@/lib/audio";
+import { getScenario } from "@/scenarios";
 
 const requestSchema = z.object({
   line: z.string().min(1).max(400),
@@ -11,10 +12,20 @@ const requestSchema = z.object({
 
 export const dynamic = "force-dynamic";
 
-/** Whether callers can speak live. Without a key or credits, the whole call uses our recordings. */
-export const GET = async () => Response.json({ ready: await canSpeak() });
+/**
+ * Whether a caller can speak live, with the pass for their first line. Without a key or credits,
+ * the whole call uses our recordings.
+ */
+export function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const lang = searchParams.get("lang") === "hi" ? "hi" : "en";
+  const scenario = getScenario(searchParams.get("scenario") ?? "");
+  const ready = canSpeak();
+  const pass = ready && scenario?.channel === "call" ? passFor(scenario.steps[scenario.start].line[lang], lang) : undefined;
+  return Response.json({ ready, pass }, { headers: { "cache-control": "no-store" } });
+}
 
-/** Says one line that /api/turn or /api/ask wrote. */
+/** Says one line that our server wrote or a caller's script opens with. */
 export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response(null, { status: 400 });
