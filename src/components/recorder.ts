@@ -1,53 +1,62 @@
 import type { Lang } from "@/lib/types";
 
 const RATE = 16000;
-const NO_SPEECH_S = 8;
+const NO_SPEECH_S = 10;
 /** Shorter feels quicker, but would cut off people who stop to think. */
 const PAUSE_S = 0.9;
 const LONGEST_S = 20;
+/** Less sound than this is a knock, not a word. */
+const SHORTEST_S = 0.12;
+/** After this many sounds without words, stop waiting for a reply. */
+const MOST_NOISES = 3;
 /** Kept from before the first sound, so the first word is whole. */
 const LEAD_S = 0.4;
 
-/** Decides when a person starts and stops talking, from how loud each piece of sound is. */
+/**
+ * Decides when a person starts and stops talking, from how loud each piece of sound is.
+ * Every piece is compared with the quietest moments heard so far: that is the room itself,
+ * a fan or a road, however loud. So a noisy room is never taken for someone talking.
+ */
 export function createEar(rate: number) {
   const pieces: Float32Array[] = [];
-  let floor = 0.002;
+  const volumes: number[] = [];
   let total = 0;
-  let run = 0;
-  let loudTime = 0;
-  let quiet = 0;
   let start = -1;
   return {
     hear(piece: Float32Array): "listening" | "done" | "silence" {
       let sum = 0;
       for (const sample of piece) sum += sample * sample;
-      const volume = Math.sqrt(sum / piece.length);
       const time = piece.length / rate;
-      const loud = volume > Math.max(0.004, floor * 3);
-      // The room's own noise: falls at once, rises slowly, so a fan does not count as talking for long.
-      floor = Math.max(0.0005, Math.min(volume, floor * 1.4 ** time));
       pieces.push(piece);
+      volumes.push(Math.sqrt(sum / piece.length));
       total += time;
-      if (loud) {
-        run += 1;
-        quiet = 0;
-        loudTime += time;
-        // One loud piece alone is a tap or a click.
-        if (run === 2 && start < 0) start = Math.max(0, total - 2 * time - LEAD_S);
-      } else {
+
+      // Looked at afresh each time, because a later quiet moment shows what was talking before it.
+      const room = [...volumes].sort((a, b) => a - b)[Math.floor(volumes.length / 10)];
+      const loud = Math.max(0.004, room * 2.5);
+      let run = 0;
+      let loudTime = 0;
+      let quiet = 0;
+      start = -1;
+      volumes.forEach((volume, i) => {
+        if (volume > loud) {
+          run += 1;
+          quiet = 0;
+          loudTime += time;
+          // One loud piece alone is a tap or a click.
+          if (run === 2 && start < 0) start = Math.max(0, (i - 1) * time - LEAD_S);
+          return;
+        }
         run = 0;
         quiet += time;
-      }
-      if (start < 0) {
-        loudTime = loud ? loudTime : 0;
-        return total >= NO_SPEECH_S ? "silence" : "listening";
-      }
-      if (quiet >= PAUSE_S) {
-        if (loudTime >= 0.12) return "done";
-        start = -1;
-        loudTime = 0;
-      }
-      return total >= LONGEST_S ? "done" : "listening";
+        if (start < 0) loudTime = 0;
+        else if (quiet >= PAUSE_S && loudTime < SHORTEST_S) {
+          start = -1;
+          loudTime = 0;
+        }
+      });
+      if (start < 0) return total >= NO_SPEECH_S ? "silence" : "listening";
+      return quiet >= PAUSE_S || total >= LONGEST_S ? "done" : "listening";
     },
     /** What was said, without the quiet before it. Null when nobody spoke. */
     said(): Float32Array | null {
@@ -167,6 +176,27 @@ interface Handlers {
   onFail: (reason: "silence" | "blocked") => void;
 }
 
+/** Turns a recording into text. Null when our service cannot, after a second try. */
+async function toText(sound: ArrayBuffer, lang: Lang, signal: AbortSignal): Promise<string | null> {
+  for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+    if (attempt) await new Promise((resolve) => window.setTimeout(resolve, 400));
+    const attemptOnly = new AbortController();
+    const stop = () => attemptOnly.abort();
+    const timer = window.setTimeout(stop, 8000);
+    signal.addEventListener("abort", stop);
+    try {
+      const response = await fetch(`/api/listen?lang=${lang}`, {
+        method: "POST", headers: { "content-type": "audio/wav" }, body: sound, signal: attemptOnly.signal,
+      });
+      if (response.ok) return ((await response.json()).text as string) ?? "";
+    } catch { /* A weak connection: try once more. */ } finally {
+      window.clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
+    }
+  }
+  return null;
+}
+
 /** Records one reply until the person stops talking, then turns it into text. */
 export function record(lang: Lang, { onText, onFail }: Handlers): { cancel: () => void; finish: () => void } {
   const sending = new AbortController();
@@ -176,6 +206,11 @@ export function record(lang: Lang, { onText, onFail }: Handlers): { cancel: () =
   let release = () => {};
   let rate = RATE;
   let timer = 0;
+  /** A recording is on its way to become text. */
+  let busy = false;
+  /** They tapped to say they have finished. */
+  let tapped = false;
+  let noises = 0;
 
   const close = () => {
     window.clearTimeout(timer);
@@ -190,34 +225,32 @@ export function record(lang: Lang, { onText, onFail }: Handlers): { cancel: () =
   };
   const giveUp = () => {
     broken = true;
+    releaseMicrophone(); // Only one listener may have it on some phones, and theirs is next.
     fail("silence");
   };
 
-  let sent = false;
-  async function finish() {
-    if (over || sent) return;
-    sent = true;
+  async function send() {
+    if (over || busy) return;
     const said = ear?.said() ?? null;
-    close();
     if (!said) return fail("silence");
-    try {
-      const giveUpAt = window.setTimeout(() => sending.abort(), 8000);
-      const response = await fetch(`/api/listen?lang=${lang}`, {
-        method: "POST", headers: { "content-type": "audio/wav" }, body: toWav(said, rate), signal: sending.signal,
-      }).finally(() => window.clearTimeout(giveUpAt));
-      if (over) return;
-      if (!response.ok) return giveUp();
-      const { text } = await response.json();
-      if (over) return;
-      if (!text) return fail("silence");
+    busy = true;
+    ear = createEar(rate); // Keeps listening meanwhile, in case that was only a noise.
+    if (tapped) close();
+    const text = await toText(toWav(said, rate), lang, sending.signal);
+    if (over) return;
+    if (text === null) return giveUp();
+    if (text) {
       over = true;
-      onText(text);
-    } catch {
-      giveUp();
+      close();
+      return onText(text);
     }
+    // A sound without words, such as a cough or a door. They may still be about to speak.
+    busy = false;
+    noises += 1;
+    if (tapped || noises >= MOST_NOISES) fail("silence");
   }
 
-  async function start() {
+  async function start(secondTry = false) {
     const audio = wake();
     let stream: MediaStream;
     try {
@@ -227,20 +260,33 @@ export function record(lang: Lang, { onText, onFail }: Handlers): { cancel: () =
     }
     const stop = () => { if (stream !== held) stopTracks(stream); };
     release = stop;
-    if (over || sent) return close();
+    if (over || tapped) return close();
+    /** No sound at all from the microphone. Some phones need it opened afresh. */
+    const noSound = () => {
+      if (over || heardAny) return;
+      if (document.hidden) return fail("silence"); // They left for another app. The call listens again when they return.
+      if (secondTry) return giveUp();
+      close();
+      stopTracks(stream);
+      if (stream === held) held = null;
+      void audio.close().catch(() => {});
+      if (context === audio) context = null;
+      void start(true);
+    };
     try {
       await ready;
       await Promise.race([audio.resume(), new Promise((resolve) => window.setTimeout(resolve, 1000))]);
-      if (over || sent) return close();
+      if (over || tapped) return close();
       rate = audio.sampleRate;
       ear = createEar(rate);
       const source = audio.createMediaStreamSource(stream);
       const node = new AudioWorkletNode(audio, "mic");
       node.port.onmessage = ({ data }) => {
-        if (over || sent || !ear) return;
+        if (over || !ear) return;
         heardAny = true;
         const now = ear.hear(data);
-        if (now === "done") void finish();
+        if (busy) return;
+        if (now === "done") void send();
         else if (now === "silence") fail("silence");
       };
       source.connect(node);
@@ -251,10 +297,9 @@ export function record(lang: Lang, { onText, onFail }: Handlers): { cancel: () =
         node.disconnect();
         stop();
       };
-      // No sound at all from the microphone means recording does not work here.
-      timer = window.setTimeout(() => { if (!heardAny && !document.hidden) giveUp(); }, 3000);
+      timer = window.setTimeout(noSound, 3000);
     } catch {
-      giveUp();
+      noSound();
     }
   }
 
@@ -265,6 +310,9 @@ export function record(lang: Lang, { onText, onFail }: Handlers): { cancel: () =
       sending.abort();
       close();
     },
-    finish: () => void finish(),
+    finish: () => {
+      tapped = true;
+      if (!busy) void send();
+    },
   };
 }

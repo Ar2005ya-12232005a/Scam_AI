@@ -39,11 +39,29 @@ describe("knowing when someone has finished talking", () => {
     expect(play(ear, 2, 0.003)).toBe("done");
   });
 
+  it.each([0.01, 0.02, 0.04])("waits for the person in a noisy room (%f), however long they take to answer", (noise) => {
+    for (const wait of [1, 4, 8]) {
+      const ear = createEar(RATE);
+      expect(play(ear, wait, noise)).toBe("listening");
+      expect(play(ear, 1, noise * 5)).toBe("listening");
+      expect(play(ear, 2, noise)).toBe("done");
+      expect(ear.said()!.length / RATE).toBeLessThan(2.6); // Their words, not the noise before them.
+    }
+    expect(play(createEar(RATE), 11, noise)).toBe("silence");
+  });
+
+  it("hears someone who starts talking at once", () => {
+    const ear = createEar(RATE);
+    expect(play(ear, 0.5, 0.05)).toBe("listening");
+    expect(play(ear, 2, 0.004)).toBe("done");
+    expect(ear.said()!.length / RATE).toBeGreaterThan(1.3);
+  });
+
   it("does not take silence or one click for a reply", () => {
     const ear = createEar(RATE);
     play(ear, 1, 0.001);
     play(ear, 0.04, 0.3);
-    expect(play(ear, 9, 0.001)).toBe("silence");
+    expect(play(ear, 11, 0.001)).toBe("silence");
     expect(ear.said()).toBeNull();
   });
 });
