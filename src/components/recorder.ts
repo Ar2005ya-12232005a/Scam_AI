@@ -225,6 +225,7 @@ export function record(lang: Lang, { onText, onFail }: Handlers): { cancel: () =
   };
   const giveUp = () => {
     broken = true;
+    releaseMicrophone(); // Only one listener may have it on some phones, and theirs is next.
     fail("silence");
   };
 
@@ -262,7 +263,8 @@ export function record(lang: Lang, { onText, onFail }: Handlers): { cancel: () =
     if (over || tapped) return close();
     /** No sound at all from the microphone. Some phones need it opened afresh. */
     const noSound = () => {
-      if (over || heardAny || document.hidden) return;
+      if (over || heardAny) return;
+      if (document.hidden) return fail("silence"); // They left for another app. The call listens again when they return.
       if (secondTry) return giveUp();
       close();
       stopTracks(stream);

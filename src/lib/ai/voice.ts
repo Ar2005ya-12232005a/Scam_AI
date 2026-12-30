@@ -25,7 +25,7 @@ export function forgetVoice() { known = null; asking = null; }
 
 /**
  * Whether callers can speak live. A call that starts live and then loses its voice would change
- * voice halfway, so with no recent answer this makes the service say two words first.
+ * voice halfway, so with no recent answer this makes the service say a few words first.
  */
 export async function canSpeak(): Promise<boolean> {
   if (!apiKey()) return false;
