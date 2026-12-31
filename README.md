@@ -1,89 +1,146 @@
 # Scam Vaccine
 
-**Practise telling real calls from scams, in Hindi or English, before a real one comes.**
+A web app that lets parents and older adults practise telling **real calls and messages from scams**, in Hindi or English.
 
-[Open the app](https://scam-vaccine.vercel.app) · [Who did what, and the AI tools used](CONTRIBUTIONS.md)
+**Live demo:** https://scam-vaccine.vercel.app  
+**Event:** CodeSolstice 2026 (Theme: Trust Issues)  
+**Team:** Team codeHack ([contributions breakdown](CONTRIBUTIONS.md))
 
-Scam Vaccine is for parents and older adults, and for the children who worry about them. You get a practice call or message and answer it in your own words. Some contacts are scams and some are genuine, and the app does not say which until you have decided. Treating everything as a scam does not work: you have to judge.
+---
 
-Built by Team codeHack for CodeSolstice 2026. Theme: **Trust Issues**.
+## Why we built it
 
-| Home | Practice call | Replay |
+- Online scams in India (digital arrest, fake KYC, card alerts, urgent transfers) push people to act fast out of fear.
+- Telling parents to "ignore every unknown call" does not work either — genuine bank alerts and family calls still need a response.
+- This app mixes **real and scam** calls/chats without revealing which is which until after the user decides.
+
+---
+
+## My role (Arya Sankar Ram TS)
+
+- Built the **Gemini reply handler** (`src/lib/ai/index.ts`) that classifies free-text user replies and rewords the caller's next line.
+- Built the **AI output safety check** (`src/lib/ai/safety.ts`) to block links, emails, UPI IDs, long numbers (English/Hindi digits), real bank names, and wrong scripts.
+- Added **per-visitor rate limiting** (`src/lib/ai/limits.ts`) and strict timeouts so failures fall back cleanly to scripted replies.
+- Wrote **unit tests** covering AI parsing, safety filters, and rate limits (`tests/ai.test.ts`).
+- Built the **initial voice generation script** for pre-recorded call audio.
+
+---
+
+## Key features
+
+- **11 bilingual scenarios** (Hindi & English): 8 scams and 3 genuine contacts (6 calls, 5 chats).
+- **4 scenario families:** Digital Arrest, Bank KYC, Card Alerts, and Urgent Transfers / Relatives.
+- **Voice or text:** Speak, type, or tap replies. Live caller voices and speech-to-text run via Cartesia, with bundled MP3 backups.
+- **Replay & Q&A:** Marks the first warning step the user moved past, asks why, and lets a talking helper explain the round.
+- **Trust Compass:** Shows whether the user trusts too easily, trusts no one, or has calibrated judgement.
+- **Adaptive practice:** Targets the scam tactic the user misses most while regularly mixing in genuine contacts.
+- **Family sharing (opt-in):** A child sends a private practice link. Results (never audio or chat logs) are shared only if the parent agrees, and sharing can be stopped anytime.
+- **Everyday tools:**
+  - `/today` — 3 quick practice messages per day
+  - `/check` — check a real suspicious call or message
+  - `/friend` — practise talking a friend out of a scam
+  - `/help` — steps to take if cheated (one-tap call to `1930`)
+
+---
+
+## Screenshots
+
+| Home | Practice Call | Replay |
 |---|---|---|
 | ![Home page](docs/screenshots/home.png) | ![A practice call](docs/screenshots/call.png) | ![The replay marks where to stop](docs/screenshots/replay.png) |
 
-## What it does
+| Daily Check | Check a Message | Save a Friend |
+|---|---|---|
+| ![Daily 3-message practice](docs/screenshots/today.png) | ![Scam check helper](docs/screenshots/check.png) | ![Save a friend](docs/screenshots/friend.png) |
 
-- **Practice calls and chats.** 11 stories, each in Hindi and English: 8 scams and 3 genuine contacts, as 6 calls and 5 chats.
-- **A replay that asks why.** It marks the first message where you should have stopped, then asks a question before explaining.
-- **A trust compass.** It shows whether you lean towards trusting everyone, or no one.
-- **Practice that adapts.** The next round uses the trick you miss most, and a genuine contact turns up regularly.
-- **Family reports.** A child sends a practice link. If the parent agrees, the child sees results, never conversations. The parent can stop at any time.
-- **Help for real life.** Check a suspicious call or message, practise on three short messages a day, talk a friend out of a scam, or see what to do if you have been cheated.
+---
 
 ## How it works
 
-**AI only chooses words. Plain code decides every branch and score.**
+**Plain code decides every branch and score. AI only handles wording.**
 
 ```mermaid
 flowchart LR
-  A[You speak or type] --> B[Secret check]
-  B --> C[Gemini: what did they mean, and what would the caller say?]
-  C --> D[Safety check on the caller's line]
-  D --> E[Our rules choose the next step]
-  E --> F[Cartesia speaks the line]
-  E --> G[Our rules score the round]
+  A[Speak / type / tap] --> B[Secret check]
+  B --> C[Gemini: classify & reword]
+  C --> D[Safety filter]
+  D --> E[Rule engine: next step & score]
+  E --> F[Cartesia voice / MP3 backup]
 ```
 
-1. **Secret check:** typed replies are checked on the phone for things that look like an OTP, PIN or card number, and stopped before they are sent. Spoken replies are turned into text by a speech service first, then checked.
-2. **Safety check:** a line from the AI is dropped if it has a link, a long number, a real company's name or the wrong script.
-3. **Always a fallback:** without Gemini, simple rules and the written script keep the round going. Without Cartesia, calls use recordings made in advance.
+- **Secret check (`src/lib/secrets.ts`):** Stops OTP, PIN, or card-like numbers on the phone before typed text is sent.
+- **Safety filter (`src/lib/ai/safety.ts`):** Drops any AI line with links, domains, emails, UPI IDs, 4+ digits, real company names, or wrong script.
+- **No-key fallback:** Without Gemini or Cartesia keys, rule-based matching and bundled MP3 files keep the app working.
 
-| Part | Where |
-|---|---|
-| Shared types | `src/lib/types.ts` |
-| Stories | `src/scenarios/` |
-| Branching, scoring, next round | `src/lib/engine/` |
-| Secret check | `src/lib/secrets.ts` |
-| AI replies and safety check | `src/lib/ai/` |
-| Live caller voices | `src/lib/ai/voice.ts`, `src/components/speaker.ts` |
-| Recordings | `public/audio/`, made by `scripts/` |
-| Family sharing | `src/lib/family/`, `supabase/` |
-| Screens | `src/components/` |
+---
 
-**Built with:** Next.js 16, React 19, TypeScript, Tailwind CSS 4, Google Gemini, Cartesia, Supabase, Zod, Vitest and Vercel.
+## Tech stack
 
-## Run it
+- **Frontend:** Next.js 16, React 19, TypeScript 5, Tailwind CSS 4
+- **AI:** Google Gemini (`@google/genai`, `gemini-3.1-flash-lite` with `gemini-3.5-flash-lite` fallback)
+- **Voice:** Cartesia TTS & STT (`ink-whisper`) + pre-recorded MP3 fallbacks
+- **Backend & DB:** Next.js API routes, Zod 4, Supabase (anonymous auth + Row-Level Security)
+- **Testing & CI:** Vitest 5, PGlite (local Postgres policy tests), ESLint, GitHub Actions
+- **Hosting:** Vercel
 
-Needs Node 22.12 or newer.
+---
 
-```
+## Testing
+
+- **311 automated tests** passing (`npm run check` runs ESLint, TypeScript, and Vitest; CI also runs `npm run build` on every PR).
+- **Android testing (29–30 Dec 2026):** Full flow tested on Chrome over 4G/5G — Hindi/English toggle, voice playback, Save a Friend, debrief audio, family link, and report view. No bugs found.
+- **Parent testing:** Tried with **5+ parents** (tap replies, no names collected). Most started by assuming every call was a scam, then learned to separate genuine contacts from scams.
+- Full notes: [docs/testing.md](docs/testing.md).
+
+---
+
+## Run locally
+
+Requires Node.js **22.12+**. Works with **no API keys**.
+
+```bash
+git clone https://github.com/Ar2005ya-12232005a/Scam_AI.git
+cd Scam_AI
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000. It works without any keys. To turn on the optional parts, create `.env.local`:
+Open `http://localhost:3000`.
 
-| Setting | Turns on |
-|---|---|
-| `GEMINI_API_KEY` | AI replies |
-| `CARTESIA_API_KEY` | Live voices, and turning speech into text |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Family sharing. Allow anonymous sign-ins in Supabase, then run `supabase/schema.sql` and `supabase/invites.sql` |
+### Optional `.env.local` keys
 
-## Check it
+- `GEMINI_API_KEY` — enables AI reply classification, dynamic lines, debriefs, and Q&A
+- `GEMINI_MODEL` — overrides the default Gemini model
+- `CARTESIA_API_KEY` — enables live caller voices and speech-to-text
+- `NEXT_PUBLIC_SUPABASE_URL` & `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — enables family sharing (turn on anonymous sign-ins, then run `supabase/schema.sql` and `supabase/invites.sql`)
 
-```
+### Checks
+
+```bash
 npm run check
 npm run build
 ```
 
-`npm run check` runs lint, type checks and 311 automated tests. All of them, and the build, also run on every pull request.
+---
 
-## Privacy and limits
+## Folder structure
 
-- We do not store voices or conversations. Cartesia and Google process them under their own rules.
-- Results stay on the phone unless the parent agrees to share them.
-- Banks, callers and numbers in the stories are made up.
-- This is practice and general advice. It cannot promise that a call or message is safe.
+- `src/app/` — pages (`/`, `/today`, `/check`, `/friend`, `/family`, `/help`, `/privacy`) and API routes
+- `src/components/` — UI screens, chat/call views, audio & recorder helpers
+- `src/lib/ai/` — Gemini handler, safety check, rate limiter, voice & STT
+- `src/lib/engine/` — branching, scoring, and adaptive scenario picker
+- `src/lib/family/` & `supabase/` — consent-based sharing and SQL access rules
+- `src/scenarios/` — 11 Hindi/English scenarios
+- `public/audio/` — fallback MP3 recordings
+- `tests/` — Vitest unit and database policy tests
 
-**If you have been scammed, call 1930 or report it at [cybercrime.gov.in](https://cybercrime.gov.in).**
+---
+
+## Privacy & notes
+
+- We do not store voice recordings or chat transcripts.
+- Results stay on the device unless the parent explicitly opts in to share summaries.
+- All banks, numbers, and names in scenarios are fictional.
+- This is practice only — it cannot guarantee whether a real call or message is safe.
+
+**If you have been scammed in India, call `1930` or report at [cybercrime.gov.in](https://cybercrime.gov.in).**
