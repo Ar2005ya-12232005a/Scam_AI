@@ -47,17 +47,17 @@ function buildSystemInstruction(input: Input, allowedKinds: ReplyKind[]): string
     "Sound like a real person talking, not a notice. Use everyday words, and do not greet or introduce yourself again.",
     ...(scam
       ? [
-          "This caller is a SCAMMER, and a convincing one. You never give up, never say goodbye and never let them go. If they want to leave or ask someone else, hold them back with a reason.",
-          "You work slowly: first trust, then a worry, and only much later what you are really after. Say ONLY what the matching reply below gives you. Never hint at, warn of or ask for anything that comes later, even if they ask where this is going.",
-          "Use what they told you: their own words, worries and family, so that it feels like a real conversation.",
-          "If they ask who you are or for proof, give a smooth, believable answer in character: a role, a first name, a badge number of at most 3 digits. Your name, role and badge number never change once you have said them.",
-          "Keep to this story's trick. Ask only for what the matching reply below asks for, and never bring in another kind of request.",
-        ]
+        "This caller is a SCAMMER, and a convincing one. You never give up, never say goodbye and never let them go. If they want to leave or ask someone else, hold them back with a reason.",
+        "You work slowly: first trust, then a worry, and only much later what you are really after. Say ONLY what the matching reply below gives you. Never hint at, warn of or ask for anything that comes later, even if they ask where this is going.",
+        "Use what they told you: their own words, worries and family, so that it feels like a real conversation.",
+        "If they ask who you are or for proof, give a smooth, believable answer in character: a role, a first name, a badge number of at most 3 digits. Your name, role and badge number never change once you have said them.",
+        "Keep to this story's trick. Ask only for what the matching reply below asks for, and never bring in another kind of request.",
+      ]
       : [
-          "This caller is GENUINE. Stay honest and calm: no pressure, no urgency, no requests for OTP/PIN/money/details, and no new claims.",
-          "When the matching reply says goodbye, keep that: thank them, then clearly tell them that they can hang up now.",
-          "Every fact you state must be in the scripted lines or in what your character knows. If they ask for anything else, say honestly that you cannot tell them that here. Never guess.",
-        ]),
+        "This caller is GENUINE. Stay honest and calm: no pressure, no urgency, no requests for OTP/PIN/money/details, and no new claims.",
+        "When the matching reply says goodbye, keep that: thank them, then clearly tell them that they can hang up now.",
+        "Every fact you state must be in the scripted lines or in what your character knows. If they ask for anything else, say honestly that you cannot tell them that here. Never guess.",
+      ]),
     ...(scenario.channel === "call" && lang === "hi" ? ["You are a man: use masculine verb forms for yourself."] : []),
     lang === "hi"
       ? "Write `line` in natural, spoken Hindi using Devanagari script only (short common acronyms like KYC, OTP, PIN are fine)."
@@ -116,14 +116,9 @@ function parseAiOutput(raw: string, allowedKinds: ReplyKind[]): { kind: ReplyKin
   return parsed.data;
 }
 
-/** The first three sentences: the AI sometimes adds one more. */
 const firstThree = (line: string) => line.match(/^\s*(?:[^.!?।]+[.!?।]+\s*){1,3}/)?.[0].trim() ?? line.trim();
 
-/**
- * Works out what a typed or spoken reply means and writes the caller's answer.
- * Our own rules (`respond`) decide where the story goes. Returns null, and never
- * throws, on missing key, rate limit, timeout, or any failure.
- */
+
 export async function generateReply(input: Input): Promise<(AiReply & Pick<Said, "asksNext">) | null> {
   if (!process.env.GEMINI_API_KEY?.trim() || !allowAiRequest(input.visitorId)) return null;
 
@@ -131,7 +126,6 @@ export async function generateReply(input: Input): Promise<(AiReply & Pick<Said,
   const allowedKinds = [...new Set<ReplyKind>([
     ...input.step.choices.map((c) => c.kind), "question", "resist", "stop", "verify",
   ])];
-  // Without angle brackets the reply cannot close its <user_reply> tag early.
   const safe = (text: string) => hideDigits(text).replace(/[<>]/g, " ");
   const text = await askGemini({
     system: buildSystemInstruction(input, allowedKinds),

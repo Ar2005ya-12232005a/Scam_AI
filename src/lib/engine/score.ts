@@ -1,15 +1,10 @@
 import type { Lang, PathEntry, RoundResult, Scenario, Step, Tactic, Trust } from "@/lib/types";
 import { resolvePath } from "./path";
 
-/** Agreeing to any of these is what actually costs someone money. */
 const HARMFUL: ReadonlySet<Tactic> = new Set(["money_request", "data_request", "link_or_app"]);
 
 const isExit = (entry: PathEntry) => entry.reply === "stop" || entry.reply === "verify";
 
-/**
- * Scores a finished round. Hanging up early on a scam is full credit, however
- * few replies were given.
- */
 export function scoreRound(
   scenario: Scenario,
   path: PathEntry[],

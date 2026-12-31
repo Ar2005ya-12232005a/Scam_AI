@@ -47,7 +47,6 @@ function countSentences(text: string): number {
     .filter(Boolean).length;
 }
 
-/** Returns null if the reworded line is safe to show, or a short reason if it must be dropped. */
 export function checkLineSafety(line: string, lang: Lang): UnsafeReason | null {
   const trimmed = line.trim();
   if (!trimmed) return "empty";
