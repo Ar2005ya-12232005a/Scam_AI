@@ -16,16 +16,6 @@ A web app that lets parents and older adults practise telling **real calls and m
 
 ---
 
-## My role (Arya Sankar Ram TS)
-
-- Built the **Gemini reply handler** (`src/lib/ai/index.ts`) that classifies free-text user replies and rewords the caller's next line.
-- Built the **AI output safety check** (`src/lib/ai/safety.ts`) to block links, emails, UPI IDs, long numbers (English/Hindi digits), real bank names, and wrong scripts.
-- Added **per-visitor rate limiting** (`src/lib/ai/limits.ts`) and strict timeouts so failures fall back cleanly to scripted replies.
-- Wrote **unit tests** covering AI parsing, safety filters, and rate limits (`tests/ai.test.ts`).
-- Built the **initial voice generation script** for pre-recorded call audio.
-
----
-
 ## Key features
 
 - **11 bilingual scenarios** (Hindi & English): 8 scams and 3 genuine contacts (6 calls, 5 chats).
